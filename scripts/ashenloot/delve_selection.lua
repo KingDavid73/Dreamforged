@@ -94,23 +94,47 @@ local function band(pool,target,nearest)
     if #result==0 and nearest and best then result[1]=best end
     return result
 end
-local function weighted(pool,target,rng)
-    local total=0
-    for _,e in ipairs(pool) do total=total+1/(1+math.abs(e.level-target)) end
-    local pick=rng()*total
-    for _,e in ipairs(pool) do
-        pick=pick-1/(1+math.abs(e.level-target));if pick<=0 then return e end
+-- A narrow theme can have only one entry in band (notably early Dwemer and
+-- Daedric floors). Mix a minority of the nearest neighbouring species into
+-- ordinary groups. Keep the curated guardian and optional bands strict.
+local function ordinaryBand(source,target)
+    local entries=band(source,target,true)
+    if #entries~=1 or #source<2 then return entries end
+    local best,distance=nil,math.huge
+    for _,e in ipairs(source) do
+        local d=math.abs(e.level-target)
+        if e~=entries[1] and d<distance then best,distance=e,d end
     end
+    entries[2]=best
+    entries.supplemental=true
+    return entries
+end
+local function weighted(pool,target,rng)
+    if not pool.weights then
+        pool.weights={};pool.total=0
+        for i,e in ipairs(pool) do
+            local weight=pool.supplemental and (i==1 and 4 or 1) or 1/(1+math.abs(e.level-target))
+            pool.total=pool.total+weight;pool.weights[i]=pool.total
+        end
+    end
+    local pick=rng()*pool.total
+    for i,edge in ipairs(pool.weights) do if pick<=edge then return pool[i] end end
     return pool[#pool]
 end
 function M.choose(theme,boss,rng,depth,allowOptional)
     build();local pool=assert(pools[theme],'Unknown dungeon theme '..tostring(theme))
     local target=M.target(depth,boss)
-    local candidates=band(pool[boss and 'boss' or 'ordinary'],target,true)
+    local role=boss and 'guardianBand' or 'ordinaryBand'
+    local selection=pool[role]
+    if not selection or selection.target~=target then
+        selection={target=target,native=boss and band(pool.boss,target,true) or ordinaryBand(pool.ordinary,target),
+            optional=not boss and band(pool.optional,target,false) or {}}
+        pool[role]=selection
+    end
     -- Native boss identity stays curated. Mod creatures supplement ordinary
     -- encounters at a bounded rate, regardless of how many mods are installed.
-    local optional=not boss and allowOptional~=false and band(pool.optional,target,false) or {}
-    if #optional>0 and rng(100)<=25 then candidates=optional end
+    local candidates=selection.native
+    if allowOptional~=false and #selection.optional>0 and rng(100)<=25 then candidates=selection.optional end
     local entry=weighted(candidates,target,rng)
     return entry.id,entry
 end

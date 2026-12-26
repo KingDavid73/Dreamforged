@@ -118,26 +118,22 @@ local function update(dt)
             check(I.AshenLoot.progression.test.prestigeScale(100)==1,'Prestige changed level-100 baseline')
             check(I.AshenLoot.progression.test.prestigeScale(500)==5,'Level-500 prestige multiplier')
             check(I.AshenLoot.progression.test.encounterTarget(50,500,0,true,true)>=496,'Uncapped generated encounter level')
-            local budgetExamples={[0]=1.1,[1]=8.5,[2]=22,[3]=45,[4]=90}
             local budgetCounts={}
             for rank=0,4 do
                 local profile=R.lootBudgetProfiles[rank];budgetCounts[rank]={0,0,0,0,0,0,0}
+                local random=R.stream(rank,'test-reward-curve')
                 for sample=1,1000 do
-                    local tiers=R.lootBudgetPlan(R.rng('budget-plan:'..rank..':'..sample),rank,budgetExamples[rank],20)
-                    check(#tiers>=profile.min and #tiers<=profile.max,'Loot package size escaped rank bounds: rank='..rank..' sample='..sample..' size='..#tiers)
-                    local low=0
-                    for _,tier in ipairs(tiers) do
-                        check(tier>=1 and tier<=7,'Invalid planned loot tier')
-                        budgetCounts[rank][tier]=budgetCounts[rank][tier]+1
-                        if tier<profile.floor then low=low+1 end
-                    end
-                    check(low<=profile.lowCap,'Loot package escaped low-tier cap')
+                    local tiers=R.lootBudgetPlan(random,rank,0,6)
+                    check(#tiers>=profile.min and #tiers<=profile.max,'Reward package size outside rank bounds')
+                    check(tiers[1]>=profile.floor and tiers[1]<=(rank==4 and 7 or 6),'Invalid primary rarity')
+                    check(not tiers[2] or tiers[2]<=3,'Secondary reward exceeded Rare')
+                    for _,tier in ipairs(tiers) do budgetCounts[rank][tier]=budgetCounts[rank][tier]+1 end
                 end
             end
-            check(budgetCounts[0][1]>900,'Ordinary budget stopped favoring single Common equipment')
-            check(budgetCounts[4][1]==0 and budgetCounts[4][2]==0 and budgetCounts[4][3]==0 and budgetCounts[4][4]==0,
-                'World Boss budget bought low-tier filler')
-            check(budgetCounts[4][7]>=150 and budgetCounts[4][7]<=250,'World Boss Mythic roll escaped expected range')
+            check(budgetCounts[0][1]>600 and budgetCounts[0][1]<850,'Ordinary Common mix')
+            check(budgetCounts[4][1]==0 and budgetCounts[4][3]>0 and budgetCounts[4][4]>0,
+                'World Boss support and primary quality distribution')
+            check(budgetCounts[4][7]>=5 and budgetCounts[4][7]<=45,'World Boss Mythic roll outside expected range')
             local moods={saving=0,steady=0,spree=0};local spent=0;local directorRng=R.rng('reward-director-sequence')
             for sample=1,1000 do
                 local amount,mood=R.lootDirectorSpend(directorRng,100,60,3,1,15)
@@ -481,16 +477,16 @@ local function update(dt)
             stage=4
             local state=I.AshenLoot.getState()
             check(state.rewards[rat[1].id],'Death reward')
-            local healed=false
-            for _,item in ipairs(types.Actor.inventory(rat[1]):getAll()) do if types.Potion.objectIsInstance(item) then healed=true end end
-            check(healed,'Creature healing drop')
+            for _,item in ipairs(types.Actor.inventory(rat[1]):getAll()) do
+                check(not state.records[item.recordId],'Generated equipment remained on corpse')
+            end
             local _,loose=next(state.director.loose)
             check(loose and loose.item,'Ground reward')
             check((loose.item.position-rat[1].position):length()>80,'Ground reward remained inside corpse')
             local before=#types.Actor.inventory(rat[1]):getAll()
             I.AshenLoot.test.death(rat[1])
             check(before==#types.Actor.inventory(rat[1]):getAll(),'Duplicate drops')
-            pass('creature potion loot, ground equipment reward, death deduplication')
+            pass('ground equipment reward and death deduplication')
             types.Player.sendMenuEvent(p,'AshenLoot_TestSave')
         elseif stage==4 and loaded and elapsed>14 then
             stage=5

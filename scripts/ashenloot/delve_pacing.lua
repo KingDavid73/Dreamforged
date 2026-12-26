@@ -35,6 +35,8 @@ function M.step(s,now,o)
     return not s.blocked,cap
 end
 function M.capacity(s,alive,nearby,incoming,reinforcements)
-    return math.max(0,math.min(2,M.floorCap-alive,(s.nearbyCap or 8)-nearby-incoming,M.incomingCap-(reinforcements or incoming)))
+    local size=s.phase=='peak' and 3 or 2
+    return math.max(0,math.min(size,M.floorCap-alive,(s.nearbyCap or 8)-nearby-incoming,M.incomingCap-(reinforcements or incoming)))
 end
+function M.interval(s) return s and s.phase=='peak' and 6 or 9 end
 return M

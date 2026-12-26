@@ -1,0 +1,13 @@
+[14:26:46.525 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS actual density eligibility near one sixth
+[14:26:46.526 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS actual ordinary equipment no longer follows old coupled ~10% rate
+[14:26:46.526 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS ordinary ground supplies respect density and one-stack limit
+[14:26:46.526 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE RESULTS] {"eligible":90,"equipment":7,"groundSupplies":31,"mode":1,"n":500,"potions":22,"ranks":{},"tomes":0}
+[14:26:57.662 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS 500 actual promotion outcomes checked against independent streams and caps
+[14:26:57.662 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE RESULTS] {"eligible":0,"equipment":0,"mode":2,"n":500,"potions":0,"ranks":{"0":453,"1":35,"2":10,"3":2},"tomes":0}
+[14:27:08.719 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS 500 actual promotion outcomes checked against independent streams and caps
+[14:27:08.719 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE RESULTS] {"eligible":0,"equipment":0,"mode":3,"n":500,"potions":0,"ranks":{"0":459,"1":24,"2":14,"3":3},"tomes":0}
+[14:27:19.991 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS 500 actual promotion outcomes checked against independent streams and caps
+[14:27:19.991 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE RESULTS] {"eligible":0,"equipment":0,"mode":4,"n":500,"potions":0,"ranks":{"0":481,"1":10,"2":5,"3":4},"tomes":0}
+[14:27:31.083 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] PASS 500 actual promotion outcomes checked against independent streams and caps
+[14:27:31.084 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE RESULTS] {"eligible":0,"equipment":0,"mode":5,"n":500,"potions":0,"ranks":{"0":481,"1":6,"2":10,"3":3},"tomes":0}
+[14:27:31.084 I] Global[scripts/ashenloot_test/rng_live.lua]:	[RNG LIVE] ALL PASS 500 actual ordinary deaths and 2000 live promotion outcomes

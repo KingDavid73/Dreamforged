@@ -31,6 +31,8 @@ local groups={
     {key=C.groups.encounters,name='encounterSettings',description='encounterSettingsDescription',order=30,settings={
         option('extraEncounters', 'checkbox'),
         option('directorIntensity', 'number', {min=0.25,max=3}),
+        option('encounterDensity', 'number', {min=0.5,max=3}),
+        option('exteriorBudget', 'number', {min=0,max=30,integer=true}),
         option('specialEncounterChance', 'number', {min=0,max=100,integer=true}),
         option('townRestPressureDecay', 'number', {min=0,max=100,integer=true}),
         option('creaturePoolMode', 'select', {l10n='AshenLoot', items={'Similar','Random'}}),
@@ -73,6 +75,7 @@ local groups={
         option('looseDungeonItemPercent', 'number', {min=0,max=100,integer=true}),
         option('groundDrops', 'checkbox'),
         option('groundGlow', 'checkbox'),
+        option('groundLabels', 'checkbox'),
         option('autoSalvageCommon', 'checkbox'),
         option('autoSalvageUncommon', 'checkbox'),
         option('autoSalvageRare', 'checkbox'),

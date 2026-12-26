@@ -1,0 +1,41 @@
+[14:27:57.901 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS Crawler defaults
+[14:27:57.901 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS Balanced preset
+[14:27:57.902 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS custom zero promotion chance
+[14:27:57.902 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS zero rank settings stay disabled under pressure
+[14:27:57.902 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS default nine-point outdoor budget
+[14:27:57.902 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS zero exterior budget stops additions
+[14:27:57.902 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS maximum exterior allowance remains bounded
+[14:27:57.903 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS peak packs admit up to three inside all caps
+[14:27:57.903 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS build and peak cadence
+[14:27:57.932 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS domestic and dead records cannot become ordinary pack members
+[14:27:57.953 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 1 depth 1 species 3
+[14:27:57.953 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 1 depth 13 species 4
+[14:27:57.953 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 1 depth 121 species 2
+[14:27:57.954 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 2 depth 4 species 2
+[14:27:57.954 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 2 depth 16 species 3
+[14:27:57.954 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 2 depth 121 species 2
+[14:27:57.955 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 3 depth 7 species 2
+[14:27:57.955 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 3 depth 19 species 2
+[14:27:57.955 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 3 depth 121 species 2
+[14:27:57.956 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 4 depth 10 species 2
+[14:27:57.956 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 4 depth 22 species 5
+[14:27:57.956 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS curated variety theme 4 depth 121 species 2
+[14:27:57.958 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] native theme 1 mean level depth1=1.630859375 depth25=16.52734375 depth121=17.57421875
+[14:27:57.962 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] native theme 2 mean level depth1=5 depth25=16.2978515625 depth121=17.611328125
+[14:27:57.966 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] native theme 3 mean level depth1=9.20703125 depth25=15.85546875 depth121=21.98828125
+[14:27:57.970 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] native theme 4 mean level depth1=6.2099609375 depth25=19.08203125 depth121=29.16796875
+[14:27:57.999 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] optional catalog=134 optional sampled=2826
+[14:27:57.999 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENEMY DEPTH] SAMPLES PASS
+[14:27:58.144 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] COHORT {"checks":20000,"newActors":35975,"newOrdinary":33054,"newPromoted":2921,"oldActors":27880,"oldOrdinary":23295,"oldPromoted":4585,"pressure":0}
+[14:27:58.144 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS more ordinary requests with fewer promotions at pressure 0
+[14:27:58.287 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] COHORT {"checks":20000,"newActors":85321,"newOrdinary":78539,"newPromoted":6782,"oldActors":59395,"oldOrdinary":39534,"oldPromoted":19861,"pressure":50}
+[14:27:58.287 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS more ordinary requests with fewer promotions at pressure 50
+[14:27:58.439 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] COHORT {"checks":20000,"newActors":94770,"newOrdinary":87286,"newPromoted":7484,"oldActors":57019,"oldOrdinary":28399,"oldPromoted":28620,"pressure":100}
+[14:27:58.440 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS more ordinary requests with fewer promotions at pressure 100
+[14:27:58.549 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] COHORT {"champions":2367,"depth":1,"elites":816,"floors":3000,"initial":24,"newPromoted":3324,"oldPromoted":4290,"uniques":141}
+[14:27:58.549 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS one to 1.5 ambient names on average at depth 1
+[14:27:58.669 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] COHORT {"champions":1758,"depth":31,"elites":1692,"floors":3000,"initial":32,"newPromoted":4033,"oldPromoted":4952,"uniques":583}
+[14:27:58.670 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS one to 1.5 ambient names on average at depth 31
+[14:27:58.670 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] PASS deep floors increase conditional rank share by over twenty points
+[14:27:58.706 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] 4000 repeated world selections ms=35.363900009543
+[14:27:58.706 I] Global[scripts/ashenloot_test/encounter_tuning.lua]:	[ENCOUNTERS] ALL PASS

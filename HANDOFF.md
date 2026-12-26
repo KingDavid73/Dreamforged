@@ -1,3 +1,11 @@
+# Dreamforged 0.12.0
+
+The combined release covers backlog items 06 through 12 plus the gear, enemy powers and runtime improvements in [UPGRADE-0.12.md](UPGRADE-0.12.md). Stock OpenMW and Isowind with the full suite were exercised in isolated profiles. See [VALIDATION.md](VALIDATION.md) for the distinction between controlled tests and playtesting.
+
+The installed data directory is `Documents/MorrowindMods/Dreamforged-0.12.0`. The prior version remains available. No save conversion or run reset is required. The next feature is task 13, minimap diagnosis. Preserve the camera and quest tasks in the [queue](IMPLEMENTATION-BACKLOG.md). Check real session pacing and difficult label arrangements during play.
+
+## Historical handoff notes
+
 # Current build: Dreamforged 0.11.7 - gameplay RNG independence
 
 Task 05a replaces coupled new gameplay decisions with versioned mixed streams; legacy RNG/item generation stays intact. See RNG-INDEPENDENCE.md for namespaces, old-save fixture and distribution/live checks. Probability tables and difficulty/reward budgets were not retuned. Existing items and committed outcomes persist; no run reset needed. Install target: Documents/MorrowindMods/Dreamforged-0.11.7. Next: task 06 Diablo reference research, then 07–08 quantity/promotion/loot tuning. The 0.11.6 baseline below is historical.

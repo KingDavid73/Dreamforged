@@ -114,13 +114,15 @@ local function spawn(slot,index,anchor,boss,healthFraction,reinforcement)
     actor:teleport(l.name,vec(anchor),{onGround=true})
     -- Ambient enemies stay local; reinforcement groups actively join the encounter.
     actor:sendEvent('Dreamforged_DelveSpawned',{healthFraction=healthFraction,reinforcement=reinforcement or false})
-    print('[Dreamforged Delve] selected '..id..' ('..archetype.id..') depth '..slot.depth..(boss and ' guardian' or ' ordinary'))
+    if C.directorDebugView then
+        print('[Dreamforged Delve] selected '..id..' ('..archetype.id..') depth '..slot.depth..(boss and ' guardian' or ' ordinary'))
+    end
     return actor
 end
 local function forgetActor(id)
     data().actors[id]=nil
     for _,key in ipairs({'generated','spawnLevels','actors','directorCosts','promotionBonuses','bossAdds','supplies','npcLoot','specialActors'}) do state.director[key][id]=nil end
-    state.elites[id]=nil;state.rewards[id]=nil
+    state.elites[id]=nil;state.rewards[id]=nil;state.cooldowns[id]=nil
 end
 local function migrateSelection(slot,index)
     if slot.selectionVersion==selectionVersion then return end
@@ -170,14 +172,18 @@ local function aliveCount(slot)
     local count=0;for _,actor in ipairs(slot.objects) do if livingHere(actor,slot) then count=count+1 end end
     return count
 end
-local function observation(slot,p,sample)
+local function observation(slot,p,sample,positions)
+    local now=core.getSimulationTime()
+    local alive=0
     local nearby,incoming,reinforcements,kills,combat=0,0,0,0,0
     slot.deadSeen=slot.deadSeen or {}
     for _,actor in ipairs(slot.objects)do
         if livingHere(actor,slot)then
+            alive=alive+1
+            if positions then positions[alive]=actor.position end
             local distance=(actor.position-p.position):length()
             local info=context(actor)
-            if info and distance<2400 and (info.combatUntil or 0)>core.getSimulationTime()then combat=combat+1 end
+            if info and distance<2400 and (info.combatUntil or 0)>now then combat=combat+1 end
             if distance<Pacing.nearRadius then nearby=nearby+1 end
             if info and info.reinforcement then
                 reinforcements=reinforcements+1
@@ -198,7 +204,7 @@ local function observation(slot,p,sample)
     local health=math.max(0,math.min(1,hp.current/maximum))
     local loss=sample and slot.lastHealth and math.max(0,slot.lastHealth-health)or 0
     if sample then slot.lastHealth=health end
-    return {nearby=nearby,incoming=incoming,reinforcements=reinforcements,kills=kills,health=health,loss=loss,combat=combat}
+    return {alive=alive,nearby=nearby,incoming=incoming,reinforcements=reinforcements,kills=kills,health=health,loss=loss,combat=combat}
 end
 local function nearBoss(slot,p)
     return not not (livingHere(slot.boss,slot) and (slot.boss.position-p.position):length()<1800)
@@ -231,10 +237,20 @@ local function nextCandidate(slot,p)
         'Token '..token..'; attempt '..batch.attempts..'/'..math.min(12,#batch.options)..'; '..batch.count..' actors')
     p:sendEvent('Dreamforged_DelveCheckAnchor',{token=token,depth=slot.depth,cell=slot.cell,position=vec(anchor),count=batch.count})
 end
+local offsets={{0,0},{384,0},{-384,0},{0,384},{0,-384},{384,384},{-384,384},{384,-384},{-384,-384}}
+local function occupiedBy(positions,pos,spacing)
+    local minDistance=spacing*spacing
+    for _,other in ipairs(positions) do
+        local delta=other-pos
+        if delta:dot(delta)<minDistance then return true end
+    end
+    return false
+end
 local function beginPlacement(slot,index,p,bossAdd)
     if not C.enabled or not C.extraEncounters or (bossAdd or false)~=nearBoss(slot,p) then return false end
     if slot.pending or slot.placement then return false end
-    local alive=aliveCount(slot);local o=observation(slot,p)
+    local occupiedPositions={}
+    local o=observation(slot,p,false,occupiedPositions);local alive=o.alive
     if o.health<.35 or (slot.pacing and slot.pacing.damage>=.18)then return false end
     local available=Pacing.capacity(slot.pacing or {},alive,o.nearby,o.incoming,o.reinforcements)
     if (slot.serial or 0)>=96 then diagnostic(slot,'floor budget','Floor encounter budget exhausted; descend to continue');return false end
@@ -243,14 +259,14 @@ local function beginPlacement(slot,index,p,bossAdd)
     slot.diagnostics.alive,slot.diagnostics.cap=alive,Pacing.floorCap
     if available<=0 then diagnostic(slot,'threat cap',o.nearby..' nearby, '..o.incoming..' incoming; floor '..alive..'/'..Pacing.floorCap);return false end
     if bossAdd and (slot.addsMade or 0)>=4 then return false end
-    local options,candidates={},{}
+    local options,candidates={},C.directorDebugView and {} or nil
     for anchorIndex,a in ipairs(layouts[index].anchors) do
-        for offsetIndex,offset in ipairs({{0,0},{384,0},{-384,0},{0,384},{0,-384},{384,384},{-384,384},{384,-384},{-384,-384}}) do
+        for offsetIndex,offset in ipairs(offsets) do
             local pos=vec(a)+util.vector3(offset[1],offset[2],0);local distance=(pos-p.position):length()
-            local occupied=false
-            for _,actor in ipairs(slot.objects) do if livingHere(actor,slot) and (actor.position-pos):length()<300 then occupied=true;break end end
-            if not occupied and distance>=1800 and distance<=4000 then options[#options+1]={pos.x,pos.y,pos.z} end
-            candidates[#candidates+1]={index=anchorIndex,offset=offsetIndex,distance=math.floor(distance),occupied=occupied,inRange=distance>=1800 and distance<=4000}
+            local inRange=distance>=1800 and distance<=4000
+            local occupied=(inRange or candidates) and occupiedBy(occupiedPositions,pos,300) or false
+            if not occupied and inRange then options[#options+1]={pos.x,pos.y,pos.z} end
+            if candidates then candidates[#candidates+1]={index=anchorIndex,offset=offsetIndex,distance=math.floor(distance),occupied=occupied,inRange=inRange} end
         end
     end
     slot.diagnostics.candidates=candidates
@@ -258,7 +274,7 @@ local function beginPlacement(slot,index,p,bossAdd)
     local rng=R.stream(data().serial..':'..slot.depth,'delve-placement-v1')
     local start=slot.anchorCursor or (rng(#options)-1)
     slot.placement={options=options,start=start,attempts=0,expires=core.getSimulationTime()+8,
-        count=math.min(bossAdd and 1 or 2,available),bossAdd=bossAdd or false,bossId=bossAdd and slot.boss.id or nil}
+        count=bossAdd and 1 or available,bossAdd=bossAdd or false,bossId=bossAdd and slot.boss.id or nil}
     nextCandidate(slot,p);return true
 end
 local function descend(p)
@@ -319,7 +335,13 @@ function M.action(e)
     elseif e.action=='portal' then retreat(p)
     elseif e.action=='buy' and nearBroker(p) then
         local offer=d.offers and d.offers[tonumber(e.index)]
-        if e.epoch~=d.offeredEpoch or not offer or offer.sold or not live(offer.item) then shop(p);return end
+        if e.epoch~=d.offeredEpoch or not offer or offer.sold then shop(p);return end
+        -- Opening the panel pauses simulation before the next inventory poll.
+        -- Resolve the queued transfer on an immediate purchase as well.
+        if not live(offer.item) and live(d.escrow) then
+            offer.item=types.Container.content(d.escrow):find(offer.id)
+        end
+        if not live(offer.item) or offer.item.parentContainer~=d.escrow then shop(p);return end
         local coins=tierCoins(p)
         if coins[offer.tier]<offer.price then tell(p,'You need '..offer.price..' '..R.rarities[offer.tier].name..' forging coins.');shop(p);return end
         -- Move first: failed transfers never consume currency or mark an offer sold.
@@ -385,13 +407,17 @@ function M.population(e)
     if not C.enabled or core.getSimulationTime()>pending.expires or types.Actor.isDead(p) or e.cell~=slot.cell or not e.origin or (p.position-e.origin):length()>160
         or not e.checkedAt or core.getSimulationTime()-e.checkedAt>.75 then return end
     local pop=slot.population
+    local occupiedPositions={}
+    for _,actor in ipairs(slot.objects) do if livingHere(actor,slot) then occupiedPositions[#occupiedPositions+1]=actor.position end end
     for _,pos in ipairs(e.positions or {})do
-        if pop.made>=pop.target or aliveCount(slot)>=Pacing.floorCap then break end
+        if pop.made>=pop.target or #occupiedPositions>=Pacing.floorCap then break end
+        local candidate=vec(pos)
         local authored=false
-        for _,point in ipairs(pending.points)do if (vec(point)-vec(pos)):length()<64 then authored=true;break end end
-        local occupied=false
-        for _,actor in ipairs(slot.objects)do if livingHere(actor,slot)and(actor.position-vec(pos)):length()<400 then occupied=true end end
-        if authored and not occupied then spawn(slot,index,pos,false);pop.made=pop.made+1 end
+        for _,point in ipairs(pending.points)do if (vec(point)-candidate):length()<64 then authored=true;break end end
+        if authored and not occupiedBy(occupiedPositions,candidate,400) then
+            spawn(slot,index,pos,false);pop.made=pop.made+1
+            occupiedPositions[#occupiedPositions+1]=candidate
+        end
     end
     pop.lastValidation=e.metrics
     pop.validations=(pop.validations or 0)+1
@@ -468,7 +494,7 @@ function M.update(dt)
     -- Prepare remote actors globally too; custom actor-processing ranges must
     -- not delay a guaranteed guardian's promotion until the player is beside it.
     for _,actor in ipairs(slot.objects) do
-        if live(actor) and actor.enabled and not types.Actor.isDead(actor) and not state.director.actors[actor.id] then
+        if live(actor) and not state.director.actors[actor.id] and actor.enabled and actor.count>0 and not types.Actor.isDead(actor) then
             api.progress.prepare(actor,false)
         end
     end
@@ -551,9 +577,9 @@ function M.anchor(e)
     end
     local o=observation(slot,p)
     if o.health<.35 or (slot.pacing and slot.pacing.damage>=.18)then cancelPlacement(slot,'player recovery');return end
-    local capacity=Pacing.capacity(slot.pacing or {},aliveCount(slot),o.nearby,o.incoming,o.reinforcements)
+    local capacity=Pacing.capacity(slot.pacing or {},o.alive,o.nearby,o.incoming,o.reinforcements)
     if not request.bossAdd and slot.pacing and slot.pacing.blocked then cancelPlacement(slot,'pacing recovery');return end
-    local count=math.min(#positions,capacity,96-(slot.serial or 0),request.bossAdd and (4-(slot.addsMade or 0)) or 2)
+    local count=math.min(#positions,capacity,96-(slot.serial or 0),request.bossAdd and (4-(slot.addsMade or 0)) or request.count)
     if count<=0 then finishFailure(slot,'population capacity changed');return end
     slot.placement=nil;slot.lastPlacementFailure=nil
     for i=1,count do spawn(slot,index,positions[i],false,nil,true) end
@@ -561,7 +587,7 @@ function M.anchor(e)
         slot.addsMade=(slot.addsMade or 0)+count;slot.addWaves=(slot.addWaves or 0)+1;slot.nextAdds=now+25
     else
         slot.ordinaryWaves=(slot.ordinaryWaves or slot.waves or 0)+1
-        slot.nextWave=now+((slot.pacing and slot.pacing.phase=='peak') and 7 or 11)
+        slot.nextWave=now+Pacing.interval(slot.pacing)
     end
     slot.waves=(slot.waves or 0)+1
     if not request.bossAdd then Narration.offerDungeon(slot,nil,'group',{},now,1)end

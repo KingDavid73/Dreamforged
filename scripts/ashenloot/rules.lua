@@ -255,64 +255,37 @@ function M.worldBossRarity(random, upwardBonus)
     if tier<#M.worldBossRarities and chance>0 and random(100)<=chance then tier=tier+1 end
     return tier
 end
-M.lootCosts={1,2,5,12,25,45}
+-- Death rewards use cumulative probabilities in ten-thousandths. Each pair
+-- gives the chance of reaching at least that tier at power 0 and power 100.
+-- The old worldBossRarity helper remains available to legacy callers only.
 M.lootBudgetProfiles={
-    [0]={min=1,max=2,floor=1,lowCap=2},
-    [1]={min=1,max=3,floor=2,lowCap=1},
-    [2]={min=1,max=4,floor=3,lowCap=1},
-    [3]={min=2,max=5,floor=4,lowCap=1},
-    [4]={min=3,max=6,floor=5,lowCap=0},
+    [0]={min=1,max=1,floor=1,lowCap=0, odds={{2800,4700},{700,1700},{90,450},{10,60},{1,12}}},
+    [1]={min=1,max=1,floor=1,lowCap=0, odds={{7600,9100},{2400,4800},{350,1400},{40,270},{6,60}}},
+    [2]={min=1,max=1,floor=1,lowCap=0, odds={{9500,10000},{5200,7600},{1200,3200},{140,700},{20,200}}},
+    [3]={min=1,max=2,floor=2,lowCap=1, odds={{10000,10000},{8500,10000},{3300,5900},{430,1400},{120,400}}},
+    [4]={min=1,max=2,floor=3,lowCap=1, odds={{10000,10000},{10000,10000},{6500,8800},{1900,3900},{750,1600}}},
 }
--- Convert one defeated actor's power budget into a bounded package. Promotion
--- floors, low-tier caps and a hard six-slot ceiling prevent both fifty Commons
--- and mechanically identical boss piles. Unspent value upgrades existing rolls.
 function M.lootBudgetPlan(random,rank,budget,mythicPercent)
     rank=math.max(0,math.min(4,math.floor(tonumber(rank) or 0)))
-    budget=math.max(0,tonumber(budget) or 0)
-    local profile=M.lootBudgetProfiles[rank]
-    local goal=profile.min+random(profile.max-profile.min+1)-1
-    local tiers={}
-    if rank==4 and random(100)<=math.max(0,math.min(100,mythicPercent or 0)) then tiers[#tiers+1]=7 end
-    local proceduralGoal=math.max(rank>0 and 1 or 0,goal-#tiers)
-    local remaining=budget
-    if proceduralGoal>0 then
-        tiers[#tiers+1]=profile.floor
-        remaining=math.max(0,remaining-M.lootCosts[profile.floor])
+    local power=math.max(0,math.min(1,(tonumber(budget) or 0)/100))
+    local odds=M.lootBudgetProfiles[rank].odds
+    local roll=random(10000)
+    local primary=1
+    for i=#odds,1,-1 do
+        local pair=odds[i]
+        if roll<=pair[1]+(pair[2]-pair[1])*power then primary=i+1;break end
     end
-    local low=0
-    while #tiers<goal do
-        local slotsLeft=goal-#tiers
-        local ideal=remaining/math.max(1,slotsLeft)
-        local choices,weights,total={},{},0
-        local requiredAfter=math.max(0,profile.min-(#tiers+1))
-        local spendable=remaining-requiredAfter*M.lootCosts[profile.floor]
-        for tier=1,6 do
-            local isLow=tier<profile.floor
-            if M.lootCosts[tier]<=spendable and (not isLow or low<profile.lowCap) then
-                local distance=math.abs(math.log(math.max(1,ideal))/math.log(2)-math.log(M.lootCosts[tier])/math.log(2))
-                local weight=math.max(1,math.floor(24/(1+distance)+0.5))
-                choices[#choices+1]=tier;weights[#weights+1]=weight;total=total+weight
-            end
-        end
-        if #choices==0 then break end
-        local roll=random(total);local chosen=choices[#choices]
-        for index,weight in ipairs(weights) do roll=roll-weight;if roll<=0 then chosen=choices[index];break end end
-        tiers[#tiers+1]=chosen;remaining=remaining-M.lootCosts[chosen]
-        if chosen<profile.floor then low=low+1 end
+    -- Mythics replace part of the boss's Relic band. Even maximum reserve
+    -- cannot turn a second roll into another Legendary, Relic or Mythic.
+    if rank==4 and roll<=math.min(600,math.max(0,mythicPercent or 0)*100)*(1+2*power)/3 then
+        primary=7
     end
-    -- Remaining budget raises quality instead of buying a tail of cheap items.
-    local upgraded=true
-    while upgraded do
-        upgraded=false
-        for index=#tiers,1,-1 do
-            local tier=tiers[index]
-            if tier<6 then
-                local delta=M.lootCosts[tier+1]-M.lootCosts[tier]
-                if remaining>=delta then tiers[index]=tier+1;remaining=remaining-delta;upgraded=true end
-            end
-        end
+    local tiers={primary}
+    if rank>=3 and random(10000)<=(rank==4 and 3500+1500*power or 1000+1000*power) then
+        local support=random(100)
+        tiers[2]=rank==4 and (support<=60 and 3 or 2) or (support<=20 and 3 or (support<=70 and 2 or 1))
     end
-    return tiers,remaining
+    return tiers,0
 end
 -- Decide how much saved reward credit joins this promoted enemy's personal
 -- budget. Hunger makes long dry stretches less likely, but never guarantees a
@@ -350,6 +323,8 @@ M.prefixes = {
     { name = 'Beast-Binding', defensiveName = 'Beast-Warded', effect = 'commandcreature', guard = 'resistmagicka', nativeWeapon = false, weaponProc = 'command', minTier = 3 },
     { name = 'Will-Binding', defensiveName = 'Will-Warded', effect = 'commandhumanoid', guard = 'resistmagicka', nativeWeapon = false, weaponProc = 'command', minTier = 3 },
     { name = 'Storm-Branching', defensiveName = 'Stormheart', effect = 'shockdamage', guard = 'lightningshield', duration = 1, factor = 0.7, weaponProc = 'chain', minTier = 2 },
+    { name = 'Wind-Siphoning', defensiveName = 'Longstriding', effect = 'absorbfatigue', guard = 'fortifyfatigue', duration = 2, minTier = 2 },
+    { name = 'Silt-Snaring', defensiveName = 'Marshborn', effect = 'drainattribute', attribute = 'speed', guard = 'resistpoison', duration = 4, minTier = 3 },
 }
 M.suffixes = {
     { name = 'of Sundering', defensiveName = 'of the Earth Bones', property = 'damage', effect = 'damagehealth', guard = 'shield' },
@@ -369,6 +344,9 @@ M.suffixes = {
     { name = 'of the Briarheart', defensiveName = 'of the Briar Ward', effect = 'damagehealth', guard = 'shield', duration = 2, armorProc = 'thorns', minTier = 2 },
     { name = 'of Arcane Echoes', defensiveName = 'of the Warding Echo', effect = 'shockdamage', guard = 'spellabsorption', duration = 1,
         weaponProc = 'castOnHit', armorProc = 'castWhenStruck', minTier = 2 },
+    { name = 'of the Ash Vent', effect = 'weaknesstofire', guard = 'resistfire', duration = 6, minTier = 2 },
+    { name = 'of the Ice Floe', effect = 'weaknesstofrost', guard = 'resistfrost', duration = 6, minTier = 2 },
+    { name = 'of the Storm Coil', effect = 'weaknesstoshock', guard = 'resistshock', duration = 6, minTier = 2 },
 }
 M.itemProcs = {
     thorns={trigger='struck',chance=1,cooldown=1,description='Melee attackers take level-scaled retaliatory damage'},
@@ -445,18 +423,37 @@ function M.elite(seed, baseName, family)
         rulesVersion = 3,
     }
 end
-local function affix(random, list, tier)
-    local candidates = {}
-    for index, value in ipairs(list) do
-        if tier >= (value.minTier or 1) then candidates[#candidates + 1] = index end
+-- Build these choices once. Different materials share the same tier gates.
+local function affixPools(list)
+    local pools = {}
+    for tier=1,6 do
+        local candidates = {}
+        for index, value in ipairs(list) do
+            if tier >= (value.minTier or 1) then candidates[#candidates + 1] = index end
+        end
+        pools[tier] = candidates
     end
-    return candidates[random(#candidates)]
+    return pools
+end
+local prefixesByTier, suffixesByTier = affixPools(M.prefixes), affixPools(M.suffixes)
+local primerFor = {firedamage='weaknesstofire', frostdamage='weaknesstofrost', shockdamage='weaknesstoshock'}
+local primerSuffix = {}
+for index, suffix in ipairs(M.suffixes) do
+    for damage, primer in pairs(primerFor) do
+        if suffix.effect==primer then primerSuffix[damage]=index end
+    end
 end
 function M.item(seed, level, minimum, rarityBonus, forcedTier)
-    local r = M.rng(seed)
+    local r = M.stream(seed,'gear-affixes-v1')
     local levelBonus=M.levelRarityBonus(level)
     local tier = forcedTier or M.rarity(r, minimum,levelBonus+(rarityBonus or 0))
-    return { tier = tier, prefix = affix(r, M.prefixes, tier), suffix = affix(r, M.suffixes, tier),
+    local prefixes, suffixes = prefixesByTier[tier], suffixesByTier[tier]
+    local prefix, suffix = prefixes[r(#prefixes)], suffixes[r(#suffixes)]
+    -- Occasionally pair elemental weapons with a matching primer. Keep mixed
+    -- schools possible for players who swap weapons or follow up with spells.
+    local primer=primerSuffix[M.prefixes[prefix].effect]
+    if tier>=3 and primer and r(100)<=25 then suffix=primer end
+    return { tier = tier, prefix = prefix, suffix = suffix,
         level = math.max(1,math.floor(level or 1)),
         power = math.max(2, math.min(36, 2 + math.floor(((level or 1) - 1) / 3))),
         roll = r(tier + 2), style = r(3) }

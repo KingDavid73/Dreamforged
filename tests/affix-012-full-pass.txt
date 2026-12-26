@@ -1,0 +1,4 @@
+[14:45:19.031 I] Global[scripts/ashenloot_test/affix_012.lua]:	[AFFIX] PASS 5000 complete six-trait rolls, distinct effects, no repeated control or fatigue. Favored leads 692 vs 202
+[14:45:24.901 I] Global[scripts/ashenloot_test/affix_012.lua]:	[AFFIX] PASS Godmaker raised a hostile through four ranks, applied each ability, preserved the boss on repeat
+[14:45:28.503 I] Global[scripts/ashenloot_test/affix_012.lua]:	[AFFIX] PASS three zero-gold broker offers, rejected insufficient funds, charged eight coins once and delivered one item
+[14:45:28.503 I] Global[scripts/ashenloot_test/affix_012.lua]:	[AFFIX] ALL PASS

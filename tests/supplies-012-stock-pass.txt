@@ -1,0 +1,1 @@
+[14:50:24.990 I] Global[scripts/ashenloot_test/supplies_012.lua]:	[SUPPLIES] ALL PASS ammo stack, potion, scroll, two pickup spells, exact counts and cleanup

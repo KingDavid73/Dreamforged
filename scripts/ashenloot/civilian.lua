@@ -111,7 +111,8 @@ local function update(dt)
             if untilTime+30<now then firstSeen[id]=nil end
         end
     end
-    for _=1,#items do
+    -- Rotate through cluttered cells without making every idle NPC scan every item.
+    for _=1,math.min(#items,48) do
         if scanCursor>#items then scanCursor=1 end
         local item=items[scanCursor]
         scanCursor=scanCursor+1

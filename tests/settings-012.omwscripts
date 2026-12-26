@@ -1,0 +1,3 @@
+MENU: scripts/ashenloot_test/v4settings.lua
+GLOBAL: scripts/ashenloot_test/performance_012.lua
+PLAYER: scripts/ashenloot_test/balance_player.lua

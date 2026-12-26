@@ -73,7 +73,7 @@ local function validateAnchor(e)
     local positions,rejections={},{}
     local reason='no safe formation point';local groundFound,visible,occupied,navStatus=false,false,false,nil
     local navMethod;local agents=Navigation.agents()
-    local count=math.min(2,math.max(1,e.count or 1))
+    local count=math.min(3,math.max(1,e.count or 1))
     local offsets={{0,0},{320,0},{-320,0},{0,320},{0,-320}}
     for _,offset in ipairs(offsets) do
         local pos=e.position+util.vector3(offset[1],offset[2],0)

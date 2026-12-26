@@ -8,9 +8,9 @@ local function create(p,A)
  local s=A.getState();local d=A.delve.test.data();actors={};ground={};batch=batch+1
  for i=1,50 do
   local a=world.createObject('df_delve_enemy_rat',1);actors[#actors+1]=a
-  s.elites[a.id]=false;s.director.actors[a.id]={level=1,cell='dreamforged depth 01',directorPressure=mode==3 and 100 or 0}
+  s.elites[a.id]=false;s.director.actors[a.id]={level=mode==5 and 60 or 1,cell='dreamforged depth 01',directorPressure=mode==3 and 100 or 0}
   s.director.generated[a.id]=(mode==2 or mode==3)and'director'or'delve'
-  if mode==1 or mode==4 then d.actors[a.id]={depth=1,index=1,level=1,density=true,boss=false}end
+  if mode==1 or mode>=4 then d.actors[a.id]={depth=mode==5 and 31 or 1,index=1,level=mode==5 and 60 or 1,density=true,boss=false}end
   a:teleport('Dreamforged Depth 01',util.vector3(4376+((i-1)%10)*240,1504+math.floor((i-1)/10)*300,8),{onGround=true})
   a:addScript('scripts/ashenloot_test/enemy_actor.lua')
  end
@@ -40,17 +40,15 @@ return{engineHandlers={onUpdate=function(dt)
      if A.delve.rewardEligible(a)then stats.eligible=stats.eligible+1 end
      a:sendEvent('EnemyTest_Health',0)
     else
-     if mode==4 and (stats.n-1)%24==0 then d.slots[1].promotions=0;groupPromotions=0 end
-     local pressure=mode==3 and 100 or 0
-     local chance=mode==4 and (groupPromotions<2 and math.min(.08,C.eliteChance)or 0)
-        or math.max(.05,math.min(.85,C.eliteChance*(.65+pressure/100*1.35)))
+     if mode>=4 and (stats.n-1)%(mode==5 and 32 or 24)==0 then d.slots[1].promotions=0;groupPromotions=0 end
+     local chance=mode>=4 and (groupPromotions<2 and .055 or 0) or .08
      local expected=0
      if R.stream(a.id,'promotion-gate-v1')()<chance then
-      local unique=mode==4 and C.uniquePercent or math.min(80,C.uniquePercent+pressure*.22)
-      local elite=mode==4 and C.eliteTierPercent or math.min(95,C.eliteTierPercent+pressure*.38)
+      local unique=mode==5 and 15 or mode==3 and 9 or 5
+      local elite=mode==5 and 50 or mode==3 and 35 or 25
       expected=R.stream(a.id,'promotion-unique-v1')(100)<=unique and 3
          or R.stream(a.id,'promotion-elite-v1')(100)<=elite and 2 or 1
-      if mode==4 then groupPromotions=groupPromotions+1 end
+      if mode>=4 then groupPromotions=groupPromotions+1 end
      end
      s.elites[a.id]=nil
      A.test.encounter{actor=a,allowWorldBoss=false}
@@ -68,14 +66,19 @@ return{engineHandlers={onUpdate=function(dt)
     stage=3;at=t+1
    else stage=4 end
   elseif stage==3 and t>at then
-   local function item(a)
+   local function item(a,onGround)
     if s.records[a.recordId]then stats.equipment=stats.equipment+a.count
     elseif s.spellTomesByRecord and s.spellTomesByRecord[a.recordId]then stats.tomes=stats.tomes+a.count
-    elseif types.Potion.objectIsInstance(a)then stats.potions=stats.potions+a.count end
+    elseif onGround then
+     if types.Potion.objectIsInstance(a)then stats.potions=stats.potions+a.count end
+     stats.groundSupplies=(stats.groundSupplies or 0)+1
+    end
    end
    for _,a in ipairs(actors)do
     assert(s.rewards[a.id],'ordinary death outcome not committed')
-    for _,v in ipairs(ground[a.id]or{})do if v:isValid()and v.count>0 then item(v)end end
+    local before=stats.groundSupplies or 0
+    for _,v in ipairs(ground[a.id]or{})do if v:isValid()and v.count>0 then item(v,true)end end
+    assert((stats.groundSupplies or 0)-before<=1,'multiple generated supply stacks on one ordinary kill')
     for _,v in ipairs(types.Actor.inventory(a):getAll())do item(v)end
    end
    stage=4
@@ -90,9 +93,10 @@ return{engineHandlers={onUpdate=function(dt)
     if mode==1 then
      check(stats.eligible>=55 and stats.eligible<=115,'actual density eligibility near one sixth')
      check(stats.equipment+stats.tomes<=30,'actual ordinary equipment no longer follows old coupled ~10% rate')
+     check((stats.groundSupplies or 0)>0 and stats.groundSupplies<=stats.eligible,'ordinary ground supplies respect density and one-stack limit')
     else check(stats.n==500,'500 actual promotion outcomes checked against independent streams and caps')end
     print('[RNG LIVE RESULTS] '..json(stats));mode=mode+1;batch=0
-    if mode>4 then print('[RNG LIVE] ALL PASS 500 actual ordinary deaths and 1500 live promotion outcomes');core.quit();stage=99;return end
+    if mode>5 then print('[RNG LIVE] ALL PASS 500 actual ordinary deaths and 2000 live promotion outcomes');core.quit();stage=99;return end
     stats={mode=mode,n=0,eligible=0,equipment=0,tomes=0,potions=0,ranks={}}
    end
    create(p,A);stage=1;at=t+1

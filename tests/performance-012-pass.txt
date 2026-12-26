@@ -1,0 +1,7 @@
+0.11.7 stock OpenMW
+[14:23:05.049 I] Global[scripts/ashenloot_test/performance_012.lua]:	[PERF 012] PASS stacks=96 score=35 median of 11 batches: 3000 settings reads 12.7463 ms, 32 same-frame gear queries 6.0882 ms
+0.12.0 development build
+[14:24:04.817 I] Global[scripts/ashenloot_test/performance_012.lua]:	[PERF 012] PASS stacks=96 score=30 median of 11 batches: 3000 settings reads 0.5799 ms, 32 same-frame gear queries 0.0703 ms
+0.12.0 installed build, after the settings test
+[14:46:36.886 I] Menu[scripts/ashenloot_test/v4settings.lua]:	[AshenLoot SETTINGS5] PASS: all 78 native controls have non-nil defaults and working global setters; deferred all-settings reset restored a changed value
+[14:46:39.043 I] Global[scripts/ashenloot_test/performance_012.lua]:	[PERF 012] PASS stacks=96 score=30 median of 11 batches: 3000 settings reads 0.5898 ms, 32 same-frame gear queries 0.0708 ms

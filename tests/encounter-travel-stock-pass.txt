@@ -1,0 +1,4 @@
+[14:29:02.781 I] Global[scripts/ashenloot_test/encounter_travel.lua]:	[TRAVEL] PASS no requests with zero outdoor budget
+[14:29:05.832 I] Global[scripts/ashenloot_test/encounter_travel.lua]:	[TRAVEL] requested 5 actors
+[14:29:05.858 I] Global[scripts/ashenloot/global.lua]:	[AshenLoot] encounter placement 5/5 in Esm3ExteriorCell:0:0
+[14:29:08.812 I] Global[scripts/ashenloot_test/encounter_travel.lua]:	[TRAVEL] ALL PASS requested=5 living=5 ordinaryPrepared=4 threat=5

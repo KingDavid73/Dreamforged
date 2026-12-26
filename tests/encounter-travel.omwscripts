@@ -1,0 +1,3 @@
+GLOBAL: scripts/ashenloot_test/encounter_travel.lua
+PLAYER: scripts/ashenloot_test/balance_player.lua
+PLAYER: scripts/ashenloot_test/encounter_request.lua

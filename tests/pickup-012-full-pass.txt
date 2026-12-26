@@ -1,0 +1,7 @@
+[14:40:52.882 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] PASS eight separated generated stacks including Mythic, six lights, native control excluded, 5 visible HUD labels, stage 3
+[14:40:55.907 I] Menu[scripts/ashenloot_test/pickup_menu.lua]:	[PICKUP] SAVED
+[14:41:26.912 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] PASS eight separated generated stacks including Mythic, six lights, native control excluded, 3 visible HUD labels, stage 4
+[14:41:29.412 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] PASS reload, pickup, label toggle and light cleanup
+[14:41:33.911 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] PASS enabling salvage protects existing equipment and grants one coin for the new copy
+[14:41:37.085 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] PASS floor recycling preserves native items, carried gear and intentional reforge
+[14:41:37.089 I] Global[scripts/ashenloot_test/pickup_012.lua]:	[PICKUP] ALL PASS

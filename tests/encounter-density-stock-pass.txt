@@ -1,0 +1,66 @@
+[14:25:03.351 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 01
+[14:25:03.352 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 02
+[14:25:03.353 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 03
+[14:25:03.353 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 04
+[14:25:03.354 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 05
+[14:25:03.354 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 06
+[14:25:03.354 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 07
+[14:25:03.355 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 08
+[14:25:03.355 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 09
+[14:25:03.355 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 10
+[14:25:03.356 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 11
+[14:25:03.356 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS authored broad-pocket candidates Dreamforged Depth 12
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS strong-player simulation cycles all pacing states
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS struggling-player simulation stops admission before recovery clock
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS recovery clock starts after threats resolve
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS depleted player keeps recovery after timer
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS healed player resumes building
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS distant ambient population reserves reinforcement capacity
+[14:25:03.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS nearby, incoming and floor caps each stop admission
+[14:25:21.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS new floor has 24 validated ambient enemies
+[14:25:21.357 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS ambient actors actually present
+[14:25:21.358 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] population validations=17 meanMs=0.32105296850204 maxMs=1.2996001169086
+[14:25:21.390 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=84.011093139648 height=48.060787200928 blocked=0
+[14:26:06.364 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS stationary player receives natural reinforcement groups
+[14:26:06.364 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS reinforcement actually arrives within encounter range
+[14:26:06.364 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] stationary waves=2 arrivals=4 maxNearby=12 maxAlive=28 phase=fade
+[14:26:11.368 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual low health stops new pressure
+[14:26:11.368 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS no new reinforcement group during low health
+[14:26:14.366 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS ambient and wave positions independently checked outside rendered view
+[14:26:29.218 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS player physically traverses broad connected space
+[14:26:29.218 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] moving distance=3491.4699707031 maxNearby=12 waves=2 promotions=2
+[14:26:29.218 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS higher population does not multiply promoted enemies
+[14:26:32.219 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS quiet recovery starts after actual threats die
+[14:26:41.468 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full recovery window precedes new build
+[14:26:47.479 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS portal resume keeps grace period
+[14:26:52.557 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS save/load preserves population and clears request
+[14:27:13.983 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 3
+[14:27:13.984 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 3
+[14:27:13.984 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=3 actors=25 meanMs=0.3732471343349 maxMs=1.5821997076273
+[14:27:13.984 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS scheduled guardian remains a World Boss depth 3
+[14:27:14.015 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=188.8031463623 height=135.87994384766 blocked=0
+[14:27:23.160 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS guardian four-add cumulative bound retained
+[14:27:26.164 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS guardian defeat grants quiet recovery
+[14:27:57.853 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 4
+[14:27:57.854 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 4
+[14:27:57.854 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=4 actors=24 meanMs=0.17658883222827 maxMs=0.51459996029735
+[14:27:57.885 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=29.2799949646 height=66.5 blocked=0
+[14:28:12.232 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 7
+[14:28:12.233 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 7
+[14:28:12.233 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=7 actors=26 meanMs=0.32282005995512 maxMs=0.53030019626021
+[14:28:12.264 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=57.984958648682 height=78.106101989746 blocked=0
+[14:28:23.773 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 10
+[14:28:23.774 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 10
+[14:28:23.774 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=10 actors=26 meanMs=0.3843713950898 maxMs=0.52500003948808
+[14:28:23.806 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=80.044021606445 height=66.144607543945 blocked=0
+[14:28:36.827 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 25
+[14:28:36.944 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 25
+[14:28:37.007 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=25 actors=32 meanMs=0.42924445329441 maxMs=0.93759968876839
+[14:28:37.069 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=119.69869995117 height=102.89142608643 blocked=0
+[14:28:49.885 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS full ambient population at depth 30
+[14:28:49.921 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS actual living population depth 30
+[14:28:49.937 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] depth=30 actors=33 meanMs=0.50764442938897 maxMs=1.0588001459837
+[14:28:49.946 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS scheduled guardian remains a World Boss depth 30
+[14:28:49.997 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] actual half-bounds width=75.256340026855 height=113.05000305176 blocked=0
+[14:28:52.897 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] PASS all-theme accepted spawns independently outside rendered view
+[14:28:52.914 I] Global[scripts/ashenloot_test/density.lua]:	[DENSITY] ALL PASS ambient density, arrivals, physical traversal, actual recovery, portals, save/load, themes and depth

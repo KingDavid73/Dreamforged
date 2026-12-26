@@ -12,6 +12,8 @@ local C = require('scripts.ashenloot.config')
 local R = require('scripts.ashenloot.rules')
 local DebugText=require('scripts.ashenloot.director_debug')
 local A = require('scripts.ashenloot.advancement')
+local Labels=require('scripts.ashenloot.loot_labels')
+local Display=require('scripts.ashenloot.loot_display')
 local whiteTexture=ui.texture {path='white'}
 I.Settings.registerPage {key = 'AshenLoot', l10n = 'AshenLoot', name = 'page', description = 'pageDescription'}
 local records, elites, fresh, forgePoints = {}, {}, {}, {0,0,0,0,0,0}
@@ -75,7 +77,7 @@ local directorDebugElapsed,bossCardElapsed=0,0
 local bossCardSignature
 local forgePage=1
 local function color(tier)
-    local c = R.rarities[tier].color
+    local c = Display.color(tier)
     return util.color.rgb(c[1], c[2], c[3])
 end
 local function text(value, tier)
@@ -150,7 +152,7 @@ local function renderForge()
     local items={}
     for _,item in ipairs(types.Actor.inventory(self):getAll()) do
         local meta=records[item.recordId]
-        if meta and not equipped[item.id] then items[#items+1]={item=item,meta=meta} end
+        if meta and not meta.mythic and not equipped[item.id] then items[#items+1]={item=item,meta=meta} end
     end
     table.sort(items,function(a,b)
         if a.meta.tier~=b.meta.tier then return a.meta.tier<b.meta.tier end
@@ -207,7 +209,7 @@ local function renderBook()
         if meta then items[#items + 1] = {item = item, meta = meta} end
     end
     table.sort(items, function(a, b)
-        if a.meta.tier ~= b.meta.tier then return a.meta.tier > b.meta.tier end
+        if Display.tier(a.meta) ~= Display.tier(b.meta) then return Display.tier(a.meta)>Display.tier(b.meta) end
         return a.meta.name < b.meta.name
     end)
     local pages = math.max(1, math.ceil(#items / C.pageSize))
@@ -218,7 +220,7 @@ local function renderBook()
     for index = (page - 1) * C.pageSize + 1, math.min(page * C.pageSize, #items) do
         local entry, meta = items[index], items[index].meta
         lines[#lines + 1] = text(meta.name
-            .. (entry.item.count > 1 and ' x' .. entry.item.count or ''), meta.tier)
+            .. (entry.item.count > 1 and ' x' .. entry.item.count or ''), Display.tier(meta))
         if meta.source == 'Fresh Loot' then
             lines[#lines + 1] = text('Fresh Loot | rarity estimated from affixes')
         else
@@ -275,11 +277,28 @@ local function updateVoiceCard()
     layout.props.anchor=util.vector2(0.5,1)
     voiceCard=ui.create(layout)
 end
+-- Prioritize threats that can interrupt casting, reverse damage or heal the boss.
+local threats={{11,'Reflect + silence'},{9,'Silence'},{13,'Blind'},{16,'Life drain'},{8,'Life drain'},
+    {10,'Magicka drain'},{12,'Burden'},{15,'Magic weakness'},{4,'Poison'},{1,'Fire'},{2,'Frost'},
+    {3,'Shock'},{6,'Swift'},{14,'Heavy strikes'}}
+local function bossThreats(meta)
+    if meta.rulesVersion~=3 or not meta.modifiers then return end
+    local active,labels={},{}
+    for _,id in ipairs(meta.modifiers) do active[id]=true end
+    for _,trait in ipairs(threats) do
+        if active[trait[1]] and labels[1]~=trait[2] then
+            labels[#labels+1]=trait[2]
+            if #labels==2 then break end
+        end
+    end
+    if #labels>0 then return table.concat(labels,' / ') end
+end
 local function updateBossCard()
     if not C.enabled or I.UI.getMode() then clearBossCard();return end
     local nearest,meta,distance
     local function consider(actor,boss,ignoreRange)
-        if boss and boss.worldBoss and actor and actor:isValid() and actor.enabled and not types.Actor.isDead(actor) then
+        if boss and boss.worldBoss and actor and actor:isValid() and actor.enabled and actor.cell and self.cell
+            and (actor.cell==self.cell or (actor.cell.isExterior and self.cell.isExterior)) and not types.Actor.isDead(actor) then
             local d=(actor.position-self.position):length()
             if (ignoreRange or d<=C.worldBossRange) and (not distance or d<distance) then
                 nearest,meta,distance=actor,boss,d
@@ -307,6 +326,11 @@ local function updateBossCard()
     local hideDistance=math.max(0,tonumber(C.worldBossDistanceHide) or 900)
     if distance>hideDistance then
         displayName=displayName..'  ['..math.floor(distance+0.5)..' units]'
+    else
+        local warnings=bossThreats(meta)
+        if warnings and #displayName+#warnings<math.min(76,ui.screenSize().x/10-4) then
+            displayName=displayName..'   |   '..warnings
+        end
     end
     local hp=types.Actor.stats.dynamic.health(nearest)
     local maximum=math.max(1,math.ceil(hp.base+hp.modifier))
@@ -315,7 +339,7 @@ local function updateBossCard()
     if bossCard and signature==bossCardSignature then return end
     if bossCard then bossCard:destroy();bossCard=nil end
     local fraction=math.max(0,math.min(1,current/maximum))
-    local width,height=760,52
+    local width,height=math.min(760,ui.screenSize().x-20),52
     bossCard=ui.create({layer='HUD',type=ui.TYPE.Container,
         props={relativePosition=util.vector2(0.5,0.90),anchor=util.vector2(0.5,1),size=util.vector2(width,height)},
         content=ui.content {
@@ -332,7 +356,10 @@ local function updateBossCard()
     bossCardSignature=signature
 end
 local function frame(dt)
-    if directorDebugNeedsClear then directorDebugNeedsClear=false;clearDirectorDebug();clearVoiceCard() end
+    if directorDebugNeedsClear then
+        directorDebugNeedsClear=false;Labels.reset();clearDirectorDebug();clearVoiceCard();clearTarget();clearBossCard()
+    end
+    Labels.frame(dt)
     directorDebugElapsed=directorDebugElapsed+dt
     if directorDebugElapsed>=1 then directorDebugElapsed=0;updateDirectorDebug() end
     classSampleElapsed=classSampleElapsed+dt
@@ -402,7 +429,7 @@ local function frame(dt)
                 level=playerLevel,specialty=specialty,skills=values})
         end
     end
-    if not C.enabled or I.UI.getMode() then clearTarget();clearBossCard();clearVoiceCard(); return end
+    if I.UI.getMode() then clearTarget();clearBossCard();clearVoiceCard(); return end
     elapsed = elapsed + dt
     if elapsed < 0.25 then return end
     local uiElapsed=elapsed
@@ -434,7 +461,8 @@ local function frame(dt)
         local rec=item.type.record(item)
         local name=elite and elite.name or rec.name
         local tier=elite and (elite.rank and math.min(4,elite.rank+1) or 2) or nil
-        key=item.id..':'..current..':'..tostring(dead)
+        key=table.concat({item.id,current,maximum,tostring(dead),name,tier or 0},':')
+        if lastTarget==key then return end
         if not dead then
             local subtitle
             if elite then
@@ -454,7 +482,7 @@ local function frame(dt)
         local descriptions = {}
         for _, index in ipairs(elite.modifiers) do
             local mod = (elite.rulesVersion == 3 and R.elites or R.legacyElites)[index]
-            descriptions[#descriptions + 1] = mod.name .. ': ' .. mod.description
+            if mod then descriptions[#descriptions + 1] = mod.name .. ': ' .. mod.description end
         end
         local rankLabel
         if elite.worldBoss then
@@ -480,23 +508,24 @@ local function frame(dt)
             return
         end
     end
-    if not lines then clearTarget(); return end
-    key = key .. ':' .. C.targetPosition
-    if key == lastTarget then return end
-    clearTarget()
-    lastTarget = key
-    local layout = panel(lines, C.targetPosition == 'Left' and 0.02 or 0.5,
-        C.targetPosition == 'Top' and 0.18 or (C.targetPosition == 'Left' and 0.35 or 0.94))
-    layout.props.anchor = util.vector2(C.targetPosition == 'Left' and 0 or 0.5, C.targetPosition == 'Bottom' and 1 or 0)
-    targetCard = ui.create(layout)
+    if not meta then clearTarget();return end
+    key=item.id..':'..tostring(item.count)
+    if lastTarget==key then return end
+    local tier=Display.tier(meta)
+    lines={text(meta.name,tier)}
+    if meta.details then
+        for i=1,math.min(3,#meta.details) do wrapped(lines,meta.details[i]) end
+    end
+    clearTarget();lastTarget=key
+    targetCard=ui.create(panel(lines,0.5,0.075))
 end
 local function tooltip(item, layout)
     local meta = metadata(item)
     if not meta then return end
     local ok, content = pcall(function() return layout.content[1].content[1].content end)
-    if ok and content then content:insert(2, text('[' .. (meta.rarity or R.rarities[meta.tier].name) .. '] ' .. meta.source, meta.tier)) end
+    if ok and content then content:insert(2, text('[' .. (meta.rarity or R.rarities[meta.tier].name) .. '] ' .. meta.source, Display.tier(meta))) end
     if ok and content and meta.zeroGold then
-        content:insert(3,text(meta.mythic and 'No gold value | Mythic artifact' or 'Trade-in only | Salvage: 1 forging coin',meta.tier))
+        content:insert(3,text(meta.mythic and 'No gold value | Mythic artifact' or 'Trade-in only | Salvage: 1 forging coin',Display.tier(meta)))
     end
 end
 local function selectedAbilityMessage()
@@ -519,9 +548,10 @@ end
 if I.InventoryExtender then I.InventoryExtender.registerTooltipModifier('AshenLoot', tooltip) end
 return {
     interfaceName = 'AshenLootUI',
-    interface = {version = 1, getMetadata = metadata, getDirectorVoice=function()return {message=voiceMessage,visible=voiceCard~=nil}end, getDirectorDebug=function()return {state=directorDebugState,lines=directorDebugLines or {},visible=directorDebugCard~=nil}end, openInventory = function() page = 1; renderBook() end},
+    interface = {version = 1, getMetadata = metadata, getLootLabels=Labels.status, getDirectorVoice=function()return {message=voiceMessage,visible=voiceCard~=nil}end, getDirectorDebug=function()return {state=directorDebugState,lines=directorDebugLines or {},visible=directorDebugCard~=nil}end, openInventory = function() page = 1; renderBook() end},
     engineHandlers = {
         onFrame = frame,
+        onUpdate = Labels.capture,
         onTeleported=function()voiceMessage=nil;voiceUntil=nil;directorDebugState=nil;directorDebugNeedsClear=true;directorDebugElapsed=1 end,
         onKeyPress = function(key)
             if not C.enabled then return end
@@ -558,6 +588,7 @@ return {
                 classAttributes = classAttributes}
         end,
         onLoad = function(data)
+            Labels.reset()
             fresh = data and data.fresh or {}
             classBoosted = data and data.classBoosted or false
             classKitGranted = data and data.classKitGranted or false
@@ -569,6 +600,7 @@ return {
         end,
     },
     eventHandlers = {
+        Dreamforged_LootLabels=Labels.receive,
         AshenLoot_DirectorVoice = function(event)
             if not event or not event.speaker or not event.text or (event.cellId and (not self.cell or event.cellId~=self.cell.id))then return end
             voiceMessage={speaker=tostring(event.speaker),text=tostring(event.text),cellId=event.cellId}
@@ -691,6 +723,7 @@ return {
         AshenLoot_Record = function(data) records[data.id] = data.metadata end,
         AshenLoot_Elite = function(data)
             if not data or not data.id then return end
+            lastTarget=nil
             elites[data.id]=data.metadata
             if data.metadata and data.metadata.worldBoss and data.actor and data.actor:isValid() and data.actor.enabled then
                 trackedWorldBosses[data.id]=data.actor

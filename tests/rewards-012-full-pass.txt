@@ -1,0 +1,11 @@
+[14:42:05.855 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS 250000 packages bounded across negative, normal and extreme power
+[14:42:05.858 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS old tome alias retained, replacement zero value
+[14:42:05.863 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS exact-tier cap reuse
+[14:42:05.865 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS no Mythic substitution for Relic
+[14:42:05.865 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS no promotion of missing tier at cap
+[14:42:05.865 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS existing items retain tier metadata
+[14:42:44.333 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] RESULTS {"boss":40,"corpse":57,"empty":153,"gear":25,"ordinary":240,"promoted":160,"supplies":68,"tiers":{"1":27,"2":47,"3":60,"4":41,"5":12,"6":4,"7":4},"types":{"ammo":59,"gear":195,"potion":60,"scroll":15,"tome":6}}
+[14:42:44.334 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS ordinary scarcity and supply priority
+[14:42:44.334 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS supply and equipment routes
+[14:42:44.334 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] PASS promoted, boss and corpse fallback routes
+[14:42:44.334 I] Global[scripts/ashenloot_test/rewards_012.lua]:	[REWARDS 012] ALL PASS

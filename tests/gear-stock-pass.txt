@@ -1,0 +1,19 @@
+[14:29:16.186 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] signature tier=4 count=0/10000
+[14:29:16.187 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Legendary] Emberwrit icon=icons/df/emberwrit.dds
+[14:29:16.200 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] signature tier=5 count=1945/10000
+[14:29:16.200 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Relic] Emberwrit icon=icons/df/emberwrit.dds
+[14:29:16.217 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] signature tier=6 count=2937/10000
+[14:29:16.217 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Legendary] Reedwake icon=icons/df/reedwake.dds
+[14:29:16.227 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Relic] Reedwake icon=icons/df/reedwake.dds
+[14:29:16.244 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Legendary] Hushglass icon=icons/df/hushglass.dds
+[14:29:16.253 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] [Relic] Hushglass icon=icons/df/hushglass.dds
+[14:29:16.318 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] PASS 1444 real affix pairs at level 351 across melee, bow, armor and ring
+[14:29:16.350 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] PASS all 19 prefixes and 19 suffixes in 20000 rolls, elemental matches 1248/4297
+[14:29:16.351 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] Relic level=1 strength=8 health/s=1 armor=12
+[14:29:16.351 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] Relic level=16 strength=9 health/s=1 armor=13
+[14:29:16.352 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] Relic level=50 strength=12 health/s=1 armor=14
+[14:29:16.352 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] Relic level=100 strength=14 health/s=1 armor=15
+[14:29:16.352 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] Relic level=351 strength=14 health/s=1 armor=15
+[14:29:16.352 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] PASS 51 equal Commons share one record and capped Relic progression
+[14:29:16.368 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] PASS all signature variants from production giveLoot, deterministic cache, 188 forced Relic rolls
+[14:29:17.203 I] Global[scripts/ashenloot_test/gear.lua]:	[GEAR] ALL PASS signatures, VFS icons, bounded gear, cache and duplicate equipped thorns

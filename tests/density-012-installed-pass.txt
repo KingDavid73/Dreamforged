@@ -1,0 +1,14 @@
+[14:43:22.652 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] depth=1 alive=24 meanCheckMs=0.47013342070083 maxCheckMs=1.1614998802543
+[14:43:22.682 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] halfBounds width=84.011093139648 height=48.060787200928 blocked=0
+[14:44:00.767 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] stationary owned=25 waves=1 phase=fade
+[14:44:00.803 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] frames=2624 meanMs=17.159715497855 p95Ms=16.666667535901 maxMs=200.00000298023
+[14:44:00.803 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] actual HUD DREAMFORGED DIRECTOR DEBUG Context: Generated dungeon Dreamforged Depth 01 Depth 1 | Enemies 25/48 | Waves 1 fade | Intensity 100% | Nearby 9/8 | Incoming 0 Guardian: not scheduled | Adds 0/4 State: fade Let existing threats resolve Last: wave spawned: 1 actors; ordinary wave
+[14:44:11.448 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] depth=4 alive=24 meanCheckMs=0.81284284325583 maxCheckMs=3.1344997696579
+[14:44:11.481 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] halfBounds width=29.2799949646 height=66.5 blocked=0
+[14:44:21.845 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] depth=7 alive=26 meanCheckMs=0.57558568992785 maxCheckMs=1.5449998900294
+[14:44:21.877 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] halfBounds width=57.984958648682 height=78.106101989746 blocked=0
+[14:44:31.988 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] depth=10 alive=26 meanCheckMs=0.56581431999803 maxCheckMs=1.6524000093341
+[14:44:32.020 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] halfBounds width=80.044021606445 height=66.144607543945 blocked=0
+[14:44:46.697 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] depth=30 alive=33 meanCheckMs=0.45683993957937 maxCheckMs=0.66899973899126
+[14:44:46.729 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] halfBounds width=49.775993347168 height=113.05000305176 blocked=0
+[14:44:48.704 I] Global[scripts/ashenloot_test/density_installed.lua]:	[DENSITY INSTALLED] ALL PASS configured release, all palettes, depth30, actual actor bounds, rendered visibility and performance

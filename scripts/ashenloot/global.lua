@@ -11,7 +11,8 @@ local Records = require('scripts.ashenloot.records')
 local Progress = require('scripts.ashenloot.progression')
 local Narration = require('scripts.ashenloot.narration')
 local Delve = require('scripts.ashenloot.delve')
-local DelveRules = require('scripts.ashenloot.delve_rules')
+local EnemyAffixes = require('scripts.ashenloot.enemy_affixes')
+local EncounterPolicy = require('scripts.ashenloot.encounter_policy')
 local Context=require('scripts.ashenloot.encounter_context')
 local script = 'scripts/ashenloot/actor.lua'
 local state = {version = 35, records = {}, cache = {}, elites = {}, rewards = {}, abilities = {}, procs = {}, cooldowns = {},
@@ -37,7 +38,7 @@ for _,def in ipairs(mythicDefinitions) do
     if not def.kind then def.kind='weapon';def.effects={{'restorehealth',1,1,core.magic.RANGE.Target}} end
 end
 local enrollmentTimer, lastCoverage = 0, ''
-local voiceElapsed,summonCheckElapsed=0,0
+local voiceElapsed,summonCheckElapsed,cleanupElapsed=0,0,0
 local settingsResetPending = false
 local beastHandlerRegistered = false
 local projectileHandlerRegistered = false
@@ -202,8 +203,16 @@ local function ensureSpellTomes()
             local spell=world.createRecord(core.magic.spells.createRecordDraft{name='Dreamforged: '..def.name,
                 type=core.magic.SPELL_TYPE.Spell,cost=def.cost,isAutocalc=false,effects=effects})
             local book=world.createRecord(types.Book.createRecordDraft{template=base,name='Spell Tome: '..def.name,
-                text='The sigils settle into memory. Use this tome to permanently learn '..def.name..'.',skill='',value=75*def.tier})
+                text='The sigils settle into memory. Use this tome to permanently learn '..def.name..'.',skill='',value=0})
             saved={spell=spell.id,book=book.id,tier=def.tier,name=def.name};state.spellTomes[def.id]=saved
+        end
+        -- Retain the old record and its learning handler for books in saves.
+        -- New drops use a zero-value book bound to exactly the same spell.
+        if types.Book.record(saved.book).value~=0 then
+            state.spellTomesByRecord[saved.book]=saved
+            local book=world.createRecord(types.Book.createRecordDraft{template=types.Book.record(saved.book),value=0})
+            saved={spell=saved.spell,book=book.id,tier=def.tier,name=def.name}
+            state.spellTomes[def.id]=saved
         end
         -- Refresh the availability band for existing saves when the tome
         -- table changes; the generated spell/book records themselves remain
@@ -359,6 +368,8 @@ local function applyCombatDurability(elite,actor,dps,band)
     elite.combatBand=tonumber(band) or 1
     elite.healthScale=math.max(elite.healthScale,math.min(ceiling,targetScale))
 end
+-- Non-persistent indices live only for the lifetime of this content pool.
+local qualityPools,baseKinds
 local function getPool()
     if pool then return pool end
     pool = {}
@@ -413,6 +424,13 @@ local function getPool()
         end
     end
     table.sort(pool, function(a, b) return a.id < b.id end)
+    qualityPools,baseKinds={},{}
+    for _,entry in ipairs(pool) do
+        local quality=entry.qualityTier
+        qualityPools[quality]=qualityPools[quality] or {}
+        table.insert(qualityPools[quality],entry)
+        baseKinds[entry.id]=entry.category
+    end
     assert(#pool > 0, 'Ashen Loot: no suitable base items in loaded content')
     return pool
 end
@@ -472,48 +490,49 @@ local function lootProfile()
     end
     return {key = 'stealth', ranged = 55, melee = 30, staff = 15}
 end
-local function chooseLootEntry(candidates, random, profile, forcedFamily, equalFamilies)
-    if #candidates == 0 then return end
-    if #candidates==1 then return candidates[1] end
-    if not candidates[1].category then return candidates[random(#candidates)] end
-    local families={weapon={},armor={},clothing={},accessory={}}
+-- Group each quality band once. Rebuilding the pool also discards all
+-- indices, so turning unsafe content off cannot leak previously cached bases.
+local familyOrder={'weapon','armor','clothing','accessory'}
+local weaponOrder={'melee','ranged','staff'}
+local familyWeights={weapon=50,armor=40,clothing=5,accessory=5}
+local function indexCandidates(candidates)
+    local index={weapon=0,armor=0,clothing=0,accessory=0,melee=0,ranged=0,staff=0,groups={}}
     for _,entry in ipairs(candidates) do
-        local family=(entry.category=='armor' and 'armor')
-            or (entry.category=='clothing' and 'clothing')
-            or (entry.category=='accessory' and 'accessory')
-            or 'weapon'
-        families[family][#families[family]+1]=entry
+        local category=entry.category
+        index[category]=index[category]+1
+        if entry.kind==types.Weapon then index.weapon=index.weapon+1 end
+        local groups=index.groups[category]
+        if not groups then groups={keys={}};index.groups[category]=groups end
+        local key=entry.qualityGroup or category
+        if not groups[key] then groups[key]={};groups.keys[#groups.keys+1]=key end
+        table.insert(groups[key],entry)
     end
-    local family=forcedFamily
-    if not family or #families[family]==0 then
-        local familyOrder=equalFamilies
-            and {{'weapon',25},{'armor',25},{'clothing',25},{'accessory',25}}
-            or {{'weapon',50},{'armor',40},{'clothing',5},{'accessory',5}}
-        local total=0
-        for _,e in ipairs(familyOrder) do if #families[e[1]]>0 then total=total+e[2] end end
-        local roll=random()*total
-        for _,e in ipairs(familyOrder) do if #families[e[1]]>0 then roll=roll-e[2];if roll<=0 then family=e[1];break end end end
-    end
-    local selected=families[family]
-    if family=='weapon' then
-        local categories={melee={},ranged={},staff={}}
-        for _,entry in ipairs(selected) do categories[entry.category][#categories[entry.category]+1]=entry end
-        local order={'melee','ranged','staff'};local total=0
-        for _,category in ipairs(order) do if #categories[category]>0 then total=total+(profile and profile[category] or 33.333) end end
-        local roll=random()*total
-        for _,category in ipairs(order) do
-            if #categories[category]>0 then roll=roll-(profile and profile[category] or 33.333);if roll<=0 then selected=categories[category];break end end
+    for _,groups in pairs(index.groups) do table.sort(groups.keys) end
+    candidates.index=index
+    return index
+end
+local function pickCategory(index,order,weights,random)
+    local total=0
+    for _,key in ipairs(order) do if index[key]>0 then total=total+(weights and weights[key] or 1) end end
+    local roll=random()*total
+    for _,key in ipairs(order) do
+        if index[key]>0 then
+            roll=roll-(weights and weights[key] or 1)
+            if roll<=0 then return key end
         end
     end
-    -- Pick a slot/subtype before its individual base record so heavily modded
-    -- slots do not crowd every other equipment slot out of the table.
-    local subtypeGroups={};local keys={}
-    for _,entry in ipairs(selected) do
-        local key=entry.qualityGroup or entry.category
-        if not subtypeGroups[key] then subtypeGroups[key]={};keys[#keys+1]=key end
-        subtypeGroups[key][#subtypeGroups[key]+1]=entry
+end
+local function chooseLootEntry(candidates,random,profile,forcedFamily,equalFamilies)
+    if #candidates==1 then return candidates[1] end
+    local index=candidates.index or indexCandidates(candidates)
+    local family=forcedFamily
+    if not family or not index[family] or index[family]==0 then
+        family=pickCategory(index,familyOrder,not equalFamilies and familyWeights or nil,random)
     end
-    table.sort(keys);local group=subtypeGroups[keys[random(#keys)]]
+    if family=='weapon' then family=pickCategory(index,weaponOrder,profile,random) end
+    -- Choosing a subtype before its base record protects small modded slots.
+    local groups=index.groups[family]
+    local group=groups[groups.keys[random(#groups.keys)]]
     return group[random(#group)]
 end
 local function giveLoot(actor, seed, minimum, forcedBase, forcedTier, trophy, destination, forcedFamily, rarityBonus,dropIndex)
@@ -528,7 +547,7 @@ local function giveLoot(actor, seed, minimum, forcedBase, forcedTier, trophy, de
         spec.suffix = trophy.suffix or spec.suffix
     end
     local candidates = {}
-    local baseRandom=R.rng(seed .. ':base')
+    local baseRandom=R.stream(seed,'gear-base-v1')
     local desiredQuality=rollBaseQuality(baseRandom,dropLevel)
     if forcedBase then
         for _,kind in ipairs({types.Weapon,types.Armor,types.Clothing}) do
@@ -541,10 +560,19 @@ local function giveLoot(actor, seed, minimum, forcedBase, forcedTier, trophy, de
         end
     end
     if not forcedBase then
-        local nearest=9
-        for _,entry in ipairs(getPool()) do nearest=math.min(nearest,math.abs(entry.qualityTier-desiredQuality)) end
-        for _,entry in ipairs(getPool()) do
-            if math.abs(entry.qualityTier-desiredQuality)==nearest then candidates[#candidates+1]=entry end
+        getPool()
+        candidates=qualityPools[desiredQuality]
+        if not candidates then
+            -- Sparse/filtered installations can omit a quality band. Cache
+            -- the union of the two equidistant bands in the original order.
+            candidates={}
+            local nearest=9
+            for _,candidate in ipairs(pool) do
+                local distance=math.abs(candidate.qualityTier-desiredQuality)
+                if distance<nearest then candidates={};nearest=distance end
+                if distance==nearest then candidates[#candidates+1]=candidate end
+            end
+            qualityPools[desiredQuality]=candidates
         end
     end
     assert(#candidates > 0, 'Ashen Loot: base item is not in the supported loot pool')
@@ -553,25 +581,33 @@ local function giveLoot(actor, seed, minimum, forcedBase, forcedTier, trophy, de
     -- everyday weapon/armor family gradient.  Their family roll is equal;
     -- class archetype weighting still applies inside the weapon branch.
     local entry = chooseLootEntry(candidates, baseRandom, profile,
-        spec.tier>=5 and nil or forcedFamily, spec.tier>=5)
+        spec.tier<5 and forcedFamily or nil, spec.tier>=5)
     spec.baseQualityTier=entry.qualityTier or desiredQuality
-    local key = table.concat({'v9-zero-gold', profile and profile.key or 'none', entry.id, spec.baseQualityTier, spec.tier, spec.prefix, spec.suffix, spec.power, spec.roll, spec.style, spec.dropLevel}, ':')
+    entry = Records.prepareItem(entry, spec, seed, forcedBase, trophy)
+    local key = Records.itemKey(entry, spec)
     local id = state.cache[key]
     if not id then
         if state.count >= C.maxGeneratedItems then
-            -- Reuse a known item when the save's generation budget is exhausted.
-            local matching, bestDistance = {}, nil
-            for rid, meta in pairs(state.records) do
-                if meta.zeroGold and meta.tier >= (minimum or 1) and (not forcedBase or meta.baseId==forcedBase) then
+            -- Stored Mythics report tier six. Never substitute them for Relics,
+            -- upgrade a Common via cap reuse, or trade a regular roll for a
+            -- signature. An unavailable signature can fall back to plain gear.
+            local matching,bestScore,bestDistance={},nil,nil
+            for rid,meta in pairs(state.records) do
+                if meta.zeroGold and not meta.mythic and meta.tier==spec.tier
+                    and (not meta.signature or meta.signature==spec.signature)
+                    and (not forcedBase or meta.baseId==entry.id) then
+                    local score=(meta.signature==spec.signature and 4 or 0)
+                        +(meta.baseId==entry.id and 2 or 0)
+                        +(baseKinds and entry.category and baseKinds[meta.baseId]==entry.category and 1 or 0)
                     local distance=math.abs((tonumber(meta.level or meta.dropLevel) or dropLevel)-dropLevel)
-                    if not bestDistance or distance<bestDistance then
-                        matching={rid};bestDistance=distance
-                    elseif distance==bestDistance then matching[#matching+1]=rid end
+                    if not bestScore or score>bestScore or (score==bestScore and distance<bestDistance) then
+                        matching={rid};bestScore=score;bestDistance=distance
+                    elseif score==bestScore and distance==bestDistance then matching[#matching+1]=rid end
                 end
             end
+            if #matching==0 then return false end
             table.sort(matching)
-            if #matching == 0 then return false end
-            id = matching[R.rng(seed .. ':reuse')(#matching)]
+            id=matching[R.stream(seed,'equipment-reuse-v1')(#matching)]
         else
             local metadata
             id, metadata = Records.makeItem(entry.kind.record(entry.id), entry.kind, spec)
@@ -594,7 +630,7 @@ local function gearOverage()
     return math.max(0,Progress.gearLevel()-types.Actor.stats.level(player).current)
 end
 local function mythicChance()
-    return R.worldBossRarities[7]
+    return 6 -- ceiling in percent at maximum reward power
 end
 local function worldBossRewardBonus(actor)
     local levelBonus=R.levelRarityBonus(Progress.actorLevel(actor))
@@ -604,13 +640,21 @@ local function worldBossRewardBonus(actor)
     return math.min(75,levelBonus+overgear+difficulty)
 end
 local function giveMythic(actor,seed,dropIndex)
-    local rng=R.rng((seed or actor.id..':mythic')..':definition')
+    local rng=R.stream(seed or actor.id,'mythic-definition-v1')
     local def=mythicDefinitions[rng(#mythicDefinitions)]
     local kind=def.kind=='armor' and types.Armor or (def.kind=='clothing' and types.Clothing or types.Weapon)
     local base=kind.record(def.base) or (kind==types.Weapon and kind.record('wooden staff'))
     if base then
-        local id,meta=Records.makeMythic(base,kind,def);meta.dropLevel=Progress.actorLevel(actor);meta.level=meta.dropLevel
-        state.records[id]=meta;local item=world.createObject(id,1)
+        local level=Progress.actorLevel(actor)
+        local key='mythic-v1:'..def.id..':'..level
+        local id=state.cache[key]
+        local meta=id and state.records[id]
+        if not meta then
+            id,meta=Records.makeMythic(base,kind,def)
+            meta.dropLevel=level;meta.level=level
+            state.records[id],state.cache[key]=meta,id
+        end
+        local item=world.createObject(id,1)
         if not Progress.ground(item,actor,dropIndex) then item:moveInto(types.Actor.inventory(actor)) end
         local player=world.players[1];if player then player:sendEvent('AshenLoot_Record',{id=id,metadata=meta}) end
         return id
@@ -641,6 +685,7 @@ local function spawnMythicCreature(id,target,caster,friendly)
     spawn:sendEvent(friendly and 'AshenLoot_MythicFollow' or 'AshenLoot_MythicAttack',friendly and caster or caster)
     return spawn
 end
+local encounter -- Mythic promotion effects call the same handler as the director.
 local function mythicImpact(item,caster,target)
     local meta=item and state.records[item.recordId]
     if not meta or not meta.mythic or not caster or not target or not types.Actor.objectIsInstance(target) then return end
@@ -727,7 +772,10 @@ local function itemProcs(actor,triggerName)
         if meta and meta.procs and (meta.itemType~='weapon' or slot==types.Actor.EQUIPMENT_SLOT.CarriedRight) then
             for _,proc in ipairs(meta.procs) do
                 local rule=R.itemProcs[proc.id]
-                if rule and rule.trigger==triggerName and (not strongest[proc.id] or proc.level>strongest[proc.id].level) then
+                local current=strongest[proc.id]
+                if rule and rule.trigger==triggerName and (not current or proc.level>current.proc.level
+                    or (proc.level==current.proc.level and (proc.tier>current.proc.tier
+                        or (proc.tier==current.proc.tier and item.recordId<current.recordId)))) then
                     strongest[proc.id]={proc=proc,recordId=item.recordId}
                 end
             end
@@ -745,9 +793,10 @@ local function triggerItemProcs(owner,target,triggerName,melee,force)
     for id,entry in pairs(itemProcs(owner,triggerName)) do
         local rule,proc=R.itemProcs[id],entry.proc
         local cooldownKey=owner.id..':'..entry.recordId..':'..id
-        state.itemProcRoll=(state.itemProcRoll or 0)+1
-        local rolled=R.rng(cooldownKey..':'..state.itemProcRoll)()
-        if (force or rolled<rule.chance) and now>=(state.itemCooldowns[cooldownKey] or 0) then
+        local ready=now>=(state.itemCooldowns[cooldownKey] or 0) and (id~='thorns' or melee)
+        if ready then state.itemProcRoll=(state.itemProcRoll or 0)+1 end
+        if ready and (force or rule.chance>=1
+            or R.stream(cooldownKey..':'..state.itemProcRoll,'gear-proc-v1')()<rule.chance) then
             state.itemCooldowns[cooldownKey]=now+rule.cooldown
             local amount=3+proc.tier*2+math.floor(proc.level*0.25)
             if id=='thorns' and melee then
@@ -796,7 +845,7 @@ local function physicalHit(event)
     triggerItemProcs(a,b,'hit',event.melee,event.forceItemProcs)
     triggerItemProcs(b,a,'struck',event.melee,event.forceItemProcs)
 end
-local function encounter(data)
+encounter=function(data)
     local actor = data.actor
     if not actor or not actor:isValid() or not eligible(actor) then return end
     local key = actor.id
@@ -811,55 +860,26 @@ local function encounter(data)
             and state.director.generated[key]=='director'
         local directorPressure=directorActor and math.max(0,math.min(100,
             tonumber(actorState and actorState.directorPressure) or 0)) or 0
-        local overspendBonus=directorActor and math.max(0,math.min(0.25,
-            tonumber(actorState and actorState.promotionBonus) or 0)) or 0
-        -- A low-pressure group should mostly remain ordinary fodder.  As the
-        -- director's appetite rises, more members may enter the promotion
-        -- ladder, but the chance remains bounded so a single group cannot turn
-        -- into a stack of bosses.
-        local promotionChance=C.eliteChance
         local delveInfo=Delve.context(actor)
-        if delveInfo and delveInfo.density and not delveInfo.boss then
-            promotionChance=Delve.allowPromotion(actor) and math.min(.08,promotionChance) or 0
-        end
-        if directorActor then
-            promotionChance=math.max(0.05,math.min(0.85,
-                promotionChance*(0.65+directorPressure/100*1.35)+overspendBonus))
-        end
+        local dense=delveInfo and delveInfo.density and not delveInfo.boss
+        local promotionChance=EncounterPolicy.promotionChance(C.eliteChance,dense)
+        if dense and not Delve.allowPromotion(actor) then promotionChance=0 end
         if data.force or R.stream(key,'promotion-gate-v1')() < promotionChance then
             local rec = actor.type.record(actor)
-            local elite = R.elite(key, rec.name, family(rec))
-            local random = R.stream(key,'promotion-modifiers-v1')
+            local elite = {baseName=rec.name,rulesVersion=3}
             -- World Boss is the top rung of the promotion ladder. This roll is
             -- conditional on the actor first passing the promotion roll (or
             -- being force-promoted as a dungeon leader).
-            local bossChance=math.max(0,math.min(100,(tonumber(data.worldBossChance) or 3)
-                +overspendBonus*25))
+            local bossChance=math.max(0,math.min(100,tonumber(data.worldBossChance) or C.worldBossChance))
             local worldBoss=data.worldBoss or (data.allowWorldBoss and R.stream(key,'promotion-boss-v1')(100)<=bossChance)
-            local uniqueChance=tonumber(C.uniquePercent) or 0
-            local eliteChance=tonumber(C.eliteTierPercent) or 0
-            if directorActor then
-                uniqueChance=math.min(80,uniqueChance+directorPressure*0.22+overspendBonus*40)
-                eliteChance=math.min(95,eliteChance+directorPressure*0.38+overspendBonus*60)
-            end
+            local uniqueChance,eliteChance=EncounterPolicy.rankChances(C.uniquePercent,C.eliteTierPercent,
+                Progress.actorLevel(actor),delveInfo and delveInfo.depth,directorPressure)
             elite.rank = worldBoss and 3 or (data.rank or (R.stream(key,'promotion-unique-v1')(100)<=uniqueChance and 3
                 or (R.stream(key,'promotion-elite-v1')(100)<=eliteChance and 2 or 1)))
             elite.tier = elite.rank >= 2 and 2 or 1
-            elite.modifiers = {elite.modifiers[1]}
-            -- Exclude fatigue-drain modifiers from new procedural encounters.
-            local allowed = R.allowedEliteIndexes()
-            if elite.modifiers[1]==5 or elite.modifiers[1]==7 then elite.modifiers[1]=allowed[random(#allowed)] end
-            while #elite.modifiers < elite.rank do
-                local m=allowed[random(#allowed)];local found=false
-                for _,v in ipairs(elite.modifiers) do if v==m then found=true end end
-                if not found then elite.modifiers[#elite.modifiers+1]=m end
-            end
+            local species=types.NPC.objectIsInstance(actor) and 'npc' or family(rec)
+            elite.modifiers=EnemyAffixes.roll(key,species,worldBoss and 6 or elite.rank)
             if worldBoss then
-                while #elite.modifiers<6 do
-                    local m=allowed[random(#allowed)];local found=false
-                    for _,v in ipairs(elite.modifiers) do if v==m then found=true end end
-                    if not found then elite.modifiers[#elite.modifiers+1]=m end
-                end
                 elite.worldBoss=true
                 elite.family=family(rec)
                 elite.name=bossName(actor,rec)
@@ -902,25 +922,22 @@ local function encounter(data)
     if state.elites[key] then prepareAbility(state.elites[key], actor) end
     actor:sendEvent('AshenLoot_EncounterResult', {elite = state.elites[key]})
 end
-local function giveSpellTome(actor,force,dropIndex)
+local function giveSpellTome(actor,dropIndex)
     local player=world.players[1]
-    if not player or C.spellTomePercent<=0 then return end
-    local profile=lootProfile();local magicProfile=profile and
-        (profile.key=='magic' or profile.key=='warmage' or profile.key=='conjurer')
-    local multiplier=magicProfile and 3 or 0.5
-    local elite=state.elites[actor.id]
-    if elite and elite.worldBoss then multiplier=math.max(multiplier,6) elseif elite then multiplier=multiplier*1.5 end
+    if not player then return end
     local rng=R.stream(actor.id,'spell-tome-v1')
-    if not force and rng(100)>math.min(80,C.spellTomePercent*multiplier) then return end
     ensureSpellTomes()
     local level=Progress.actorLevel(actor)
     local cap=math.max(1,math.min(4,1+math.floor((level-1)/12)))
     if cap<4 and rng(100)<=10 then cap=cap+1 end
     local carried={}
-    for _,book in ipairs(types.Actor.inventory(player):getAll(types.Book)) do carried[book.recordId]=true end
+    for _,book in ipairs(types.Actor.inventory(player):getAll(types.Book)) do
+        local saved=state.spellTomesByRecord[book.recordId]
+        if saved then carried[saved.spell]=true end
+    end
     local spells=types.Actor.spells(player);local candidates={}
     for _,saved in pairs(state.spellTomes) do
-        if saved.tier<=cap and not spells[saved.spell] and not carried[saved.book] then candidates[#candidates+1]=saved end
+        if saved.tier<=cap and not spells[saved.spell] and not carried[saved.spell] then candidates[#candidates+1]=saved end
     end
     table.sort(candidates,function(a,b) return a.book<b.book end)
     if #candidates==0 then return end
@@ -948,26 +965,26 @@ local function updateSpellTomePickup(dt)
     -- made every active save pay for a full book scan even when standing still.
     if tomePickupElapsed<1 then return end
     tomePickupElapsed=0
+    if not state.spellTomesByRecord or not next(state.spellTomesByRecord) then return end
     local player=world.players[1]
     if not player then return end
     for _,book in ipairs(types.Actor.inventory(player):getAll(types.Book)) do
-        if state.spellTomesByRecord and state.spellTomesByRecord[book.recordId] then
+        local tome=state.spellTomesByRecord[book.recordId]
+        if tome and not types.Actor.spells(player)[tome.spell] then
             learnSpellTome(book,player)
             return
         end
     end
 end
 local function enemyLootBudget(actor,rank)
-    local actorLevel=Progress.actorLevel(actor)
-    local base=({[0]=1,[1]=7,[2]=18,[3]=38,[4]=80})[rank]
-    local perLevel=({[0]=0.04,[1]=0.15,[2]=0.30,[3]=0.55,[4]=1.0})[rank]
-    local gearPart=math.max(0,gearOverage())*({[0]=0,[1]=0.10,[2]=0.20,[3]=0.35,[4]=0.60})[rank]
-    local difficulty=math.max(0,C.enemyHealth-1)+math.max(0,C.enemyDamage-1)
-    local difficultyPart=difficulty*({[0]=0,[1]=2,[2]=5,[3]=10,[4]=15})[rank]
-    local budget=base+actorLevel*perLevel+gearPart+difficultyPart
+    -- Actor level already includes the level/gear baseline. Count that once.
+    -- Depth and difficulty now add bounded quality headroom instead of
+    -- multiplying accumulated credit into piles of top-tier gear.
+    local level=math.min(70,math.max(0,Progress.actorLevel(actor)-1)*0.75)
     local delve=Delve.context(actor)
-    if delve then local _,_,mult=DelveRules.scaling(delve.depth);budget=budget*mult end
-    return budget
+    local depth=delve and math.min(18,math.max(0,delve.depth-1)*0.6) or 0
+    local difficulty=2*(math.max(0,C.enemyHealth-1)+math.max(0,C.enemyDamage-1))
+    return level+depth+difficulty
 end
 local function rewardDirectorBudget(actor,rank,rng)
     state.rewardDirector=state.rewardDirector or {bank=0,hunger=0,kills=0,sprees=0}
@@ -982,13 +999,13 @@ local function rewardDirectorBudget(actor,rank,rng)
     local spend,mood=R.lootDirectorSpend(rng,director.bank,director.hunger or 0,rank,strength,C.lootDirectorSpreeChance)
     director.bank=math.max(0,director.bank-spend);director.lastMood=mood
     if mood=='spree' then director.sprees=(director.sprees or 0)+1 end
-    return spend,director
+    return math.min(15,spend*0.30),director
 end
 local function settleRewardHunger(director,rank,tiers)
     if not director or rank<=0 then return end
     local highest=0
     for _,tier in ipairs(tiers) do highest=math.max(highest,tier) end
-    local target=math.min(6,rank+1)
+    local target=({1,2,3,3})[rank]
     if highest==7 then director.hunger=math.max(0,(director.hunger or 0)-45)
     elseif highest>target then director.hunger=math.max(0,(director.hunger or 0)-12*(highest-target))
     else director.hunger=math.min(100,(director.hunger or 0)+({4,7,10,14})[rank]) end
@@ -1002,37 +1019,36 @@ local function death(actor)
     Progress.recordKillTime(actor,elite)
     Progress.victoryRespite(actor,elite)
     if not Delve.rewardEligible(actor) then return end
-    Progress.supplies(actor)
+    local supplySlots=Progress.supplies(actor) or 0
     local worldBoss=elite and elite.worldBoss
     local rank=elite and (worldBoss and 4 or (elite.rank or 1)) or 0
     local rng=R.stream(actor.id,'loot-budget-v1')
     local directorSpend,rewardDirector=rewardDirectorBudget(actor,rank,rng)
-    -- The configured ordinary drop rate is an intensity input rather than a
-    -- literal equipment chance for every scrib. Crawler's 35% becomes roughly
-    -- 12% at level one; promoted enemies always resolve a reward budget.
-    local ordinaryChance=math.min(35,C.normalDropChance*35+math.min(10,Progress.actorLevel(actor)*0.15))
+    -- Basis points preserve fractional settings. Zero stays disabled at every level.
+    local ordinaryChance=C.normalDropChance*(3000+math.min(1000,math.max(0,Progress.actorLevel(actor)-1)*10))
     local player=world.players[1]
     local enemyName=elite and elite.name or actor.type.record(actor).name
     local enemyKind=actor.type.record(actor).name
     local now=core.getSimulationTime()
-    if rank==0 and R.stream(actor.id,'equipment-gate-v1')(100)>ordinaryChance then return end
+    if rank==0 and R.stream(actor.id,'equipment-gate-v1')(10000)>ordinaryChance then return end
     local tiers=R.lootBudgetPlan(rng,rank,enemyLootBudget(actor,rank)+directorSpend,mythicChance())
     settleRewardHunger(rewardDirector,rank,tiers)
     local profile=lootProfile();local magicProfile=profile and
         (profile.key=='magic' or profile.key=='warmage' or profile.key=='conjurer')
     local bestTier,bestName=0,nil
     for attempt,tier in ipairs(tiers) do
+        local dropIndex=attempt+supplySlots
         local familyRoll=rng(100)
         local family=familyRoll<=50 and 'weapon' or (familyRoll<=90 and 'armor'
             or (familyRoll<=95 and 'clothing' or 'accessory'))
         local tomeChance=math.min(90,C.spellTomePercent*(magicProfile and 3 or 0.5)*0.2)
-        local madeTome=tier<7 and not worldBoss and magicProfile and family=='weapon'
-            and rng(100)<=tomeChance and giveSpellTome(actor,true,attempt)
+        local madeTome=attempt==1 and tier<=3 and not worldBoss and family=='weapon'
+            and rng(100)<=tomeChance and giveSpellTome(actor,dropIndex)
         if not madeTome then
             local seed=actor.id..':budget-loot:'..attempt..':'..tier
             local id
-            if tier==7 then id=giveMythic(actor,seed,attempt)
-            else id=giveLoot(actor,seed,1,nil,tier,nil,nil,family,0,attempt) end
+            if tier==7 then id=giveMythic(actor,seed,dropIndex)
+            else id=giveLoot(actor,seed,1,nil,tier,nil,nil,family,0,dropIndex) end
             if id and tier>bestTier then
                 bestTier=tier
                 bestName=state.records[id] and state.records[id].name
@@ -1073,7 +1089,7 @@ local function snapshot(player)
         player:sendEvent('FreshLoot_save_modded_records', items)
     end
 end
-local autoSalvageCounts,autoSalvageElapsed={},0
+local autoSalvageCounts,autoSalvageElapsed=nil,0
 local autoSalvageSettings={'autoSalvageCommon','autoSalvageUncommon','autoSalvageRare','autoSalvageEpic','autoSalvageLegendary','autoSalvageRelic'}
 local function generatedInventoryCounts(player)
     local counts={}
@@ -1093,8 +1109,15 @@ local function updateAutoSalvage(dt)
     autoSalvageElapsed=0
     local player=world.players[1]
     if not player then return end
+    local enabled=false
+    if C.enabled then
+        for _,key in ipairs(autoSalvageSettings) do if C[key] then enabled=true;break end end
+    end
+    -- Dormant filters require no inventory polls. Enabling them establishes
+    -- a fresh baseline so already-owned items can never be consumed retroactively.
+    if not enabled then autoSalvageCounts=nil;return end
     local current=generatedInventoryCounts(player)
-    if not C.enabled then autoSalvageCounts=current;return end
+    if not autoSalvageCounts then autoSalvageCounts=current;return end
     local equipped={}
     for _,item in pairs(types.Actor.getEquipment(player)) do equipped[item.recordId]=true end
     local points=state.forgePoints and state.forgePoints[player.id] or {0,0,0,0,0,0}
@@ -1104,7 +1127,7 @@ local function updateAutoSalvage(dt)
         local meta=state.records[recordId]
         local tier=meta and math.max(1,math.min(6,math.floor(meta.tier or 1))) or 1
         local added=count-(autoSalvageCounts[recordId] or 0)
-        if added>0 and not meta.mythic and C[autoSalvageSettings[tier]] and not equipped[recordId] then
+        if added>0 and not meta.mythic and not meta.signature and C[autoSalvageSettings[tier]] and not equipped[recordId] then
             local remaining=added
             for _,stack in ipairs(inventory:findAll(recordId)) do
                 if not types.Actor.hasEquipped(player,stack) then
@@ -1115,12 +1138,13 @@ local function updateAutoSalvage(dt)
             end
             local removed=added-remaining
             if removed>0 then
+                current[recordId]=count-removed
                 points[tier]=(points[tier] or 0)+removed;salvaged[tier]=salvaged[tier]+removed;total=total+removed
             end
         end
     end
     state.forgePoints=state.forgePoints or {};state.forgePoints[player.id]=points
-    refreshAutoSalvageBaseline(player)
+    autoSalvageCounts=current
     if total>0 then
         local parts={}
         for tier=1,6 do if salvaged[tier]>0 then parts[#parts+1]=salvaged[tier]..' '..R.rarities[tier].name end end
@@ -1160,10 +1184,8 @@ local function reforge(data)
         points[tier]=points[tier]+5
         forgeResult(player,'The reforge failed; your coins were returned.');return
     end
-    -- A purchased reforge is an intentional keep, not ordinary newly acquired
-    -- loot. Refreshing immediately prevents an enabled rarity filter from
-    -- consuming the item on the next inventory scan.
-    refreshAutoSalvageBaseline(player)
+    -- moveInto commits later. Reserve exactly the purchased copy now.
+    if autoSalvageCounts then autoSalvageCounts[made]=(autoSalvageCounts[made] or 0)+1 end
     forgeResult(player,'Reforged a random '..R.rarities[tier].name..' item for 5 coins.')
 end
 local function combineForgeCoins(data)
@@ -1301,6 +1323,18 @@ return {
             if not salvageOk then print('[AshenLoot] ERROR auto-salvage: '..tostring(salvageErr)) end
             local tomeOk,tomeErr=pcall(updateSpellTomePickup,dt)
             if not tomeOk then print('[AshenLoot] ERROR spell tome pickup: '..tostring(tomeErr)) end
+            cleanupElapsed=cleanupElapsed+dt
+            if cleanupElapsed>=60 then
+                cleanupElapsed=0
+                local now=core.getSimulationTime()
+                for key,expiry in pairs(state.itemCooldowns) do
+                    if now>=expiry then state.itemCooldowns[key]=nil end
+                end
+                for id,timers in pairs(state.cooldowns) do
+                    for key,expiry in pairs(timers) do if now>=expiry then timers[key]=nil end end
+                    if not next(timers) then state.cooldowns[id]=nil end
+                end
+            end
             summonCheckElapsed=summonCheckElapsed+dt
             if summonCheckElapsed>=1 then
                 summonCheckElapsed=0
@@ -1334,7 +1368,7 @@ return {
         end,
         onSave = function() return state end,
         onLoad = function(data)
-            state = data or state; pool = nil; lastCoverage = '';autoSalvageCounts={};autoSalvageElapsed=0;voiceElapsed=0;summonCheckElapsed=0
+            state = data or state; pool = nil; lastCoverage = '';autoSalvageCounts=nil;autoSalvageElapsed=0;voiceElapsed=0;summonCheckElapsed=0;cleanupElapsed=0
             local oldVersion=state.version or 1
             state.procs, state.cooldowns = state.procs or {}, state.cooldowns or {}
             state.itemSpells,state.itemCooldowns,state.itemProcRoll=state.itemSpells or {},state.itemCooldowns or {},state.itemProcRoll or 0
@@ -1460,7 +1494,7 @@ return {
         AshenLoot_AlignGroundDropResult = guard(function(event)
             local loose=event and state.director and state.director.loose and state.director.loose[event.id]
             local item=loose and loose.item
-            if not item or not item:isValid() then return end
+            if not item or not item:isValid() or item.count<=0 then return end
             if event.position and not item.parentContainer and item.cell then
                 item:teleport(item.cell,event.position,item.rotation)
                 local light=loose.light

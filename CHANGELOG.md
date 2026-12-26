@@ -1,3 +1,14 @@
+## 0.12.0 — Encounters, equipment and ground loot
+
+- Shifted pressure toward ordinary groups, capped random dungeon promotions at two and weighted rank by progression. Guardians retain their own schedule.
+- Added family preferences to enemy powers, blocked overlapping drains or disables and added nearby boss warnings. Fixed Godmaker and Kingmaker calling an unavailable promotion handler.
+- Reworked primary and secondary reward rolls, supplies, rarity limits and generated-record reuse. New generated rewards have zero sale value. Existing equipment and spell tome aliases stay valid.
+- Added Emberwrit, Reedwake and Hushglass with new DDS icons, five more affixes, elemental pairings and per-item stat limits.
+- Added configurable ground labels, terrain checks and unified colors. Reduced dynamic lights on ordinary drops. Protected named gear from automatic salvage, fixed repeated effect handling and guarded purchased and reforged equipment.
+- Cached repeated selection, settings and inventory work. Bounded civilian scans, reused HUD elements and pruned expired combat timers.
+
+[Upgrade and benchmark notes](UPGRADE-0.12.md) · [Test results](VALIDATION.md)
+
 ## 0.11.7 - Independent gameplay RNG streams
 
 - Added a versioned, length-framed MurmurHash3 seed mixer for explicitly opted-in gameplay decisions. Legacy RNG and item-generation specifications remain unchanged.

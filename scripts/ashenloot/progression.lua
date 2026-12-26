@@ -7,6 +7,7 @@ local SpecialEncounters = require('scripts.ashenloot.special_encounters')
 local Narration = require('scripts.ashenloot.narration')
 local DelveRules = require('scripts.ashenloot.delve_rules')
 local Context = require('scripts.ashenloot.encounter_context')
+local EncounterPolicy = require('scripts.ashenloot.encounter_policy')
 local dungeonDebugProvider
 local ACTOR_SCRIPT = 'scripts/ashenloot/actor.lua'
 local M = {}
@@ -63,80 +64,69 @@ local function activeWorldBosses(cell)
     return count
 end
 local function level() return math.max(1,types.Actor.stats.level(world.players[1]).current) end
-local function gearSlots(item)
-    local S=types.Actor.EQUIPMENT_SLOT
+local S=types.Actor.EQUIPMENT_SLOT
+local armorSlots,clothingSlots={},{}
+for name,slot in pairs({Helmet='Helmet',Cuirass='Cuirass',Greaves='Greaves',Boots='Boots',Shield='CarriedLeft',
+    LPauldron='LeftPauldron',RPauldron='RightPauldron',LGauntlet='LeftGauntlet',RGauntlet='RightGauntlet',
+    LBracer='LeftGauntlet',RBracer='RightGauntlet'}) do
+    armorSlots[types.Armor.TYPE[name]]=S[slot]
+end
+for name,slot in pairs({Amulet='Amulet',Belt='Belt',LGlove='LeftGauntlet',RGlove='RightGauntlet',
+    Pants='Pants',Robe='Robe',Shirt='Shirt',Shoes='Boots',Skirt='Skirt'}) do
+    clothingSlots[types.Clothing.TYPE[name]]=S[slot]
+end
+local function gearSlot(item)
     if types.Weapon.objectIsInstance(item) then
         local rec=types.Weapon.record(item)
-        return rec and rec.type<=types.Weapon.TYPE.MarksmanCrossbow and {S.CarriedRight}
+        if rec and rec.type<=types.Weapon.TYPE.MarksmanCrossbow then return S.CarriedRight end
     elseif types.Armor.objectIsInstance(item) then
-        local rec=types.Armor.record(item)
-        local armorSlots={
-            [types.Armor.TYPE.Helmet]=S.Helmet,[types.Armor.TYPE.Cuirass]=S.Cuirass,
-            [types.Armor.TYPE.Greaves]=S.Greaves,[types.Armor.TYPE.LPauldron]=S.LeftPauldron,
-            [types.Armor.TYPE.RPauldron]=S.RightPauldron,[types.Armor.TYPE.LGauntlet]=S.LeftGauntlet,
-            [types.Armor.TYPE.RGauntlet]=S.RightGauntlet,[types.Armor.TYPE.LBracer]=S.LeftGauntlet,
-            [types.Armor.TYPE.RBracer]=S.RightGauntlet,[types.Armor.TYPE.Shield]=S.CarriedLeft}
-        local slot=rec and armorSlots[rec.type]
-        return slot and {slot}
+        return armorSlots[types.Armor.record(item).type]
     elseif types.Clothing.objectIsInstance(item) then
-        local rec=types.Clothing.record(item)
-        local slots={
-            [types.Clothing.TYPE.Amulet]={S.Amulet}, [types.Clothing.TYPE.Belt]={S.Belt},
-            [types.Clothing.TYPE.LGlove]={S.LeftGauntlet}, [types.Clothing.TYPE.Pants]={S.Pants},
-            [types.Clothing.TYPE.RGlove]={S.RightGauntlet}, [types.Clothing.TYPE.Ring]={'ring'},
-            [types.Clothing.TYPE.Robe]={S.Robe}, [types.Clothing.TYPE.Shirt]={S.Shirt},
-            [types.Clothing.TYPE.Shoes]={S.Boots}, [types.Clothing.TYPE.Skirt]={S.Skirt},
-        }
-        return rec and slots[rec.type]
+        local kind=types.Clothing.record(item).type
+        return kind==types.Clothing.TYPE.Ring and 'ring' or clothingSlots[kind]
     end
 end
+local rarityPremium={0,3,7,12,18,22,26}
+local gearCache
 local function gearLevel()
     local player=world.players[1]
+    if not player then return 1 end
     local playerLevel=level()
-    if not player or not state or not state.records then return playerLevel end
-    local best, rings, seen = {}, {}, {}
-    local inventory=types.Actor.inventory(player)
+    if not state or not state.records then return playerLevel end
+    local now=core.getSimulationTime()
+    local influence=C.gearLevelInfluence
+    -- Spawning a group can request this score dozens of times in the same tick.
+    -- Inventory changes commit between ticks. Never serialize a cached score.
+    if gearCache and gearCache.time==now and gearCache.player==player.id and
+        gearCache.level==playerLevel and gearCache.influence==influence then return gearCache.score end
+    local best,seen={},{}
     local function consider(item)
-        if not item or not item.recordId or seen[item.id] then return end
-        seen[item.id]=true
+        if not item then return end
         local meta=state.records[item.recordId]
-        if not meta or not (meta.level or meta.dropLevel) then return end
+        if not meta or seen[item.id] then return end
+        local slot=gearSlot(item)
+        if not slot then return end
+        seen[item.id]=true
         local itemLevel=tonumber(meta.level or meta.dropLevel) or playerLevel
-        -- Rarity represents multiplicative affix power that raw drop level does
-        -- not capture. Relics in particular can dominate a build many levels
-        -- before their nominal drop level would look threatening.
-        local rarityPremium=({[1]=0,[2]=4,[3]=10,[4]=18,[5]=28})[tonumber(meta.tier) or 1] or 0
-        local qualityPremium=math.max(0,(tonumber(meta.baseQualityTier) or 1)-1)*2
-        local score=itemLevel+rarityPremium+qualityPremium
-        for _,slot in ipairs(gearSlots(item) or {}) do
-            if slot=='ring' then rings[#rings+1]={id=item.id,score=score,count=math.max(1,item.count or 1)}
-            elseif not best[slot] or score>best[slot].score then best[slot]={id=item.id,score=score} end
-        end
+        local quality=math.max(1,math.min(8,tonumber(meta.baseQualityTier) or 1))
+        local score=itemLevel+(rarityPremium[meta.mythic and 7 or tonumber(meta.tier)] or 0)+(quality-1)*2
+        if slot=='ring' then
+            -- Stacked rings can occupy both slots without sorting the entire bag.
+            for _=1,math.min(2,item.count) do
+                if score>(best[S.LeftRing] or 0) then
+                    best[S.RightRing]=best[S.LeftRing];best[S.LeftRing]=score
+                elseif score>(best[S.RightRing] or 0) then best[S.RightRing]=score end
+            end
+        elseif score>(best[slot] or 0) then best[slot]=score end
     end
-    for _,item in ipairs(inventory:getAll()) do consider(item) end
-    -- Equipped objects are normally part of Actor.inventory, but considering
-    -- them explicitly also covers engine versions that expose them separately.
-    for _,item in pairs(types.Actor.getEquipment(player)) do
-        consider(item)
-    end
-    table.sort(rings,function(a,b) return a.score>b.score end)
-    local ringSlots={}
-    for _,candidate in ipairs(rings) do
-        if candidate.count>0 and not ringSlots[1] then ringSlots[1]=candidate;break end
-    end
-    if ringSlots[1] then
-        for index=2,#rings do
-            if rings[index].id~=ringSlots[1].id or rings[index].count>1 then ringSlots[2]=rings[index];break end
-        end
-    end
-    if ringSlots[1] then best[types.Actor.EQUIPMENT_SLOT.LeftRing]=ringSlots[1] end
-    if ringSlots[2] then best[types.Actor.EQUIPMENT_SLOT.RightRing]=ringSlots[2] end
+    for _,item in ipairs(types.Actor.inventory(player):getAll()) do consider(item) end
+    for _,item in pairs(types.Actor.getEquipment(player)) do consider(item) end
     local total,count=0,0
-    for _,entry in pairs(best) do total=total+entry.score;count=count+1 end
-    if count==0 then return playerLevel end
-    local average=total/count
-    local influence=math.max(0,math.min(1,tonumber(C.gearLevelInfluence) or 0.5))
-    return math.max(playerLevel,math.floor(playerLevel+(average-playerLevel)*influence+0.5))
+    for _,score in pairs(best) do total=total+score;count=count+1 end
+    local average=count>0 and total/count or playerLevel
+    local result=math.max(playerLevel,math.floor(playerLevel+(average-playerLevel)*influence+0.5))
+    gearCache={time=now,player=player.id,level=playerLevel,influence=influence,score=result}
+    return result
 end
 local function prestigeScale(effectiveLevel)
     -- Preserve the established curve through level 100, then keep uncapped
@@ -311,6 +301,10 @@ local function ordinaryCreatureRecord(rec)
     if not rec or rec.isEssential then return false end
     buildGenericCreatureIds()
     local id=rec.id:lower()
+    local words=' '..id:gsub('[^%w]',' ')..' '
+    if words:find(' pack ',1,true) or words:find(' pet ',1,true) or words:find(' dead ',1,true)
+        or words:find(' tame ',1,true) or words:find(' ranched ',1,true)
+        or id:find('packguar',1,true) or id:find('domestic',1,true) then return false end
     if id:find('df_delve_enemy_',1,true)==1 then return false end
     if id:find('^generated:') then return false end
     for _,word in ipairs({'unique','summon','_pet','_quest'}) do if id:find(word,1,true) then return false end end
@@ -447,42 +441,49 @@ local function pickNpcReinforcement(actor,target,rng)
     table.sort(candidates)
     return #candidates>0 and candidates[rng(#candidates)] or (actor.cell.isExterior and 'nix-hound' or 'skeleton')
 end
+-- Packs reuse the same eligible population. Cache a small number of sorted
+-- choice lists, including filter settings, so each member only needs a roll.
+local groupCache,groupCacheCount={},0
+local function groupCandidates(familyName,target,random)
+    local below,above,exclude=C.encounterLevelBelow,C.encounterLevelAbove,C.excludeExtraCliffRacers
+    local key=table.concat({familyName,random and 'all' or target,below,above,exclude and 1 or 0},':')
+    if groupCache[key] then return groupCache[key] end
+    local source=pools[familyName] or pools.all
+    local candidates,nearest,dist={},{},math.huge
+    for _,entry in ipairs(source) do
+        if not (exclude and isCliff(entry.id)) then
+            if random or (entry.level>=math.max(1,target-below) and entry.level<=target+above) then
+                candidates[#candidates+1]=entry.id
+            elseif #candidates==0 then
+                local distance=math.abs(target-entry.level)
+                if distance<dist then dist=distance;nearest={} end
+                if distance==dist then nearest[#nearest+1]=entry.id end
+            end
+        end
+    end
+    if #candidates==0 then candidates=nearest end
+    if groupCacheCount>=64 then groupCache,groupCacheCount={},0 end
+    groupCache[key]=candidates;groupCacheCount=groupCacheCount+1
+    return candidates
+end
 local function pickDungeonCreature(cell,target,rng)
     buildPools()
-    local source=pools.all
-    if C.creaturePoolMode~='Random' then
+    local random=C.creaturePoolMode=='Random'
+    local wanted='all'
+    if not random then
         local text=(cell.name or ''):lower()
-        local wanted='beast'
+        wanted='beast'
         if text:find('tomb',1,true) or text:find('crypt',1,true) or text:find('ancestral',1,true)
             or text:find('vampir',1,true) or text:find('necrom',1,true) then wanted='undead'
         elseif text:find('daedr',1,true) or text:find('shrine',1,true) then wanted='daedra'
         elseif text:find('dwemer',1,true) or text:find('dwarven',1,true) then wanted='construct' end
-        source=pools[wanted]
     end
-    local candidates={}
-    for _,entry in ipairs(source) do
-        if (C.creaturePoolMode=='Random' or (entry.level>=math.max(1,target-C.encounterLevelBelow)
-            and entry.level<=target+C.encounterLevelAbove))
-            and not (C.excludeExtraCliffRacers and isCliff(entry.id)) then candidates[#candidates+1]=entry.id end
-    end
-    if #candidates==0 then
-        for _,entry in ipairs(pools.beast) do if not (C.excludeExtraCliffRacers and isCliff(entry.id)) then candidates[#candidates+1]=entry.id end end
-    end
-    table.sort(candidates)
+    local candidates=groupCandidates(wanted,target,random)
     return #candidates>0 and candidates[rng(#candidates)] or 'rat'
 end
 local function pickFamilyCreature(familyName,target,rng)
     buildPools()
-    local source=pools[familyName] or pools.all
-    if #source==0 then source=pools.all end
-    local candidates={}
-    for _,entry in ipairs(source) do
-        if entry.level>=math.max(1,target-C.encounterLevelBelow)
-            and entry.level<=target+C.encounterLevelAbove
-            and not (C.excludeExtraCliffRacers and isCliff(entry.id)) then candidates[#candidates+1]=entry.id end
-    end
-    if #candidates==0 then for _,entry in ipairs(source) do candidates[#candidates+1]=entry.id end end
-    table.sort(candidates)
+    local candidates=groupCandidates(familyName,target,false)
     return #candidates>0 and candidates[rng(#candidates)] or 'rat'
 end
 local function encounterTarget(native,playerLevel,jitter,isCreature,isGenerated)
@@ -509,6 +510,8 @@ local function buildGear()
     for _, p in pairs(gear) do table.sort(p,function(a,b) return a.id < b.id end) end
 end
 function M.bind(s, giveLoot, encounter, isEligible)
+    groupCache,groupCacheCount={},0
+    gearCache=nil
     state, loot, promote, eligible = s, giveLoot, encounter, isEligible
     state.director = state.director or {actors={},cells={},generated={},cache={},supplies={},loose={},containers={},randomizedContainers={},npcLoot={},looseCells={},bossAdds={},specialActors={}}
     for _, key in ipairs({'actors','cells','generated','cache','supplies','loose','containers','randomizedContainers','npcLoot','looseCells','bossAdds','specialActors'}) do
@@ -583,9 +586,8 @@ local function exteriorTown(cell)
     end
     return civilians>=2
 end
-local function directorDensity()
-    return 1.5*C.directorIntensity
-end
+local function directorDensity() return C.encounterDensity*C.directorIntensity end
+local function outdoorCap() return EncounterPolicy.outdoorCap(C.exteriorBudget,C.encounterDensity,C.directorIntensity) end
 
 local function enterOutdoorRelax(outdoor,now,intensity,seconds)
     outdoor.phase='relax'
@@ -1080,7 +1082,7 @@ function M.prepare(actor, inCombat)
     -- band in that case, without bypassing the normal level window.
     effectiveLevel=math.max(effectiveLevel,combatProfile.score or effectiveLevel)
     local generated = d.generated[actor.id]
-    local promotionBonus=math.max(0,math.min(0.25,tonumber(d.promotionBonuses[actor.id]) or 0))
+    -- Discard unspent promotion bonuses left by prior versions.
     d.promotionBonuses[actor.id]=nil
     local target=encounterTarget(native,effectiveLevel,rng(5)-3,types.Creature.objectIsInstance(actor),generated~=nil)
     if d.spawnLevels[actor.id] then target=math.max(1,math.floor(d.spawnLevels[actor.id]+0.5)) end
@@ -1094,7 +1096,7 @@ function M.prepare(actor, inCombat)
         -- low pressure and reserve higher tiers for a rising encounter arc.
         directorPressure=(cell and cell.isExterior and generated=='director')
             and math.max(0,math.min(100,tonumber(d.outdoor.pressure) or 0)) or nil,
-        promotionBonus=promotionBonus}
+    }
     local ck = cellKey(cell)
     d.cells[ck]=d.cells[ck] or {additionalCount=0,boss=false}
     local cellState=d.cells[ck]
@@ -1106,11 +1108,11 @@ function M.prepare(actor, inCombat)
     -- Only actors that actually promote receive this conditional chance.
     local allowWorldBoss=policy.randomBosses and C.worldBosses and not guard and not town and isAggressive(actor)
         and playerLevel>=C.worldBossMinLevel and activeWorldBosses(cell)<C.worldBossCellCap
-    local outdoorBossChance=3
+    local outdoorBossChance=C.worldBossChance
     local forceOutdoorBoss=false
     if allowWorldBoss and cell.isExterior and generated=='director' then
         local progress=math.max(0,math.min(100,d.outdoor.bossProgress or 0))
-        outdoorBossChance=math.min(40,3+math.max(0,progress-60)*0.5)
+        outdoorBossChance=math.min(100,outdoorBossChance+math.max(0,progress-60)*0.5)
         forceOutdoorBoss=progress>=100
     end
     -- Replace only before combat, never change a fighting actor underneath the player.
@@ -1168,8 +1170,7 @@ function M.prepare(actor, inCombat)
         {rank=elite and elite.rank or 0,worldBoss=elite and elite.worldBoss})
     if cellState.boss==actor.id then M.supplement(cell,target) end
     M.containerLoot(cell,actor,target)
-    local baseBudget=policy.outdoor and 6 or (policy.interiorPacks and C.interiorBudget or 0)
-    local maxCount=math.floor(baseBudget*directorDensity()+0.5)
+    local maxCount=policy.interiorPacks and math.min(36,math.floor(C.interiorBudget*directorDensity()+0.5)) or 0
     if town then maxCount=0 end
     -- A replacement may stand in for its native anchor, but an additional
     -- generated actor never chains into another group.
@@ -1293,7 +1294,7 @@ function M.spawnResult(event)
                 or (request.director and pickDungeonCreature(actor.cell,request.level,rng))
                 or (types.Creature.objectIsInstance(actor) and pickCreature(actor,request.level,rng,true) or actor.recordId)
             -- NPC copies are forbidden: use varied level-aware creature allies instead.
-            if types.NPC.objectIsInstance(actor) then id=pickNpcReinforcement(actor,request.level,rng) end
+            if not request.director and types.NPC.objectIsInstance(actor) then id=pickNpcReinforcement(actor,request.level,rng) end
             local spawn=world.createObject(id,1)
             local parentGeneration=type(state.director.generated[actor.id])=='number'
                 and state.director.generated[actor.id] or 0
@@ -1304,9 +1305,6 @@ function M.spawnResult(event)
             if request.director and not request.specialFriendly then
                 state.director.directorCosts[spawn.id]=request.cost or 1
                 state.director.spawnLevels[spawn.id]=request.level
-                if (request.promotionBonus or 0)>0 then
-                    state.director.promotionBonuses[spawn.id]=request.promotionBonus
-                end
             end
             if request.bossWave then
                 local adds=state.director.bossAdds[actor.id] or {}
@@ -1394,7 +1392,7 @@ local function buildAmmunitionPools()
     for _,rec in pairs(types.Weapon.records) do
         local pool=rec.type==types.Weapon.TYPE.Arrow and ammunitionPools.arrow
             or (rec.type==types.Weapon.TYPE.Bolt and ammunitionPools.bolt or nil)
-        if pool and safeInventoryRecord(types.Weapon,rec) and not rec.enchant then
+        if pool and not rec.mwscript and safeInventoryRecord(types.Weapon,rec) and not rec.enchant then
             pool[#pool+1]={id=rec.id,power=math.max(rec.chopMaxDamage or 0,rec.slashMaxDamage or 0,
                 rec.thrustMaxDamage or 0)+(rec.value or 0)*0.02}
         end
@@ -1433,12 +1431,19 @@ local function ammunitionDrop(player,target,rng)
     local percentile=math.max(0,math.min(1,effective/80))
     local index=math.max(1,math.min(#pool,1+math.floor((#pool-1)*percentile)))
     local count=8+rng(8)+math.floor(math.min(100,marksman)/10)
-    return pool[index].id,count,marksman,hasLauncher
+    local base=pool[index].id
+    local key='ammo-zero-v1:'..base
+    if not state.director.supplies[key] then
+        local rec=types.Weapon.record(base)
+        state.director.supplies[key]=world.createRecord(types.Weapon.createRecordDraft{
+            template=rec,name='Dreamforged '..rec.name,value=0}).id
+    end
+    return state.director.supplies[key],count
 end
 local function supplyRecord(target, kind, rare, variant)
     local band=math.max(1,math.min(20,math.ceil(target/5)))
     variant=kind=='scroll' and math.max(1,math.min(#scrollRecipes,tonumber(variant) or 1)) or 0
-    local key='v9:'..kind..':'..band..':'..tostring(rare)..':'..variant
+    local key='zero-v1:'..kind..':'..band..':'..tostring(rare)..':'..variant
     if state.director.supplies[key] then return state.director.supplies[key] end
     local effects, name = {}, ''
     if kind=='scroll' then
@@ -1453,7 +1458,7 @@ local function supplyRecord(target, kind, rare, variant)
             type=core.magic.ENCHANTMENT_TYPE.CastOnce,cost=0,charge=0,isAutocalc=false,effects=effects})
         name='Dreamforged Scroll of '..(rare and 'Greater ' or '')..recipe.name..' '..band
         local id=world.createRecord(types.Book.createRecordDraft {template=base,name=name,enchant=enchant.id,
-            text=name,skill='',value=15+band*5}).id
+            text=name,skill='',value=0}).id
         state.director.supplies[key]=id
         return id
     end
@@ -1472,7 +1477,7 @@ local function supplyRecord(target, kind, rare, variant)
     if rare then effects[#effects+1]=Records.effect(kind=='fatigue' and 'restorehealth' or 'restorefatigue',2+band,core.magic.RANGE.Self,5) end
     name=(rare and 'Replenishing ' or '')..names[kind][displayTier]
     local id=world.createRecord(types.Potion.createRecordDraft {template=base,name=name,effects=effects,
-        isAutocalc=false,value=8+band*3,weight=0.25}).id
+        isAutocalc=false,value=0,weight=0.25}).id
     state.director.supplies[key]=id
     return id
 end
@@ -1556,36 +1561,42 @@ function M.looseLoot(cell,anchor,target)
 end
 function M.supplies(actor)
     local rng=R.stream(actor.id,'supplies-v1')
-    local target=M.actorLevel(actor)
-    local function give(kind)
-        local id=supplyRecord(target,kind,rng(100)<20,kind=='scroll' and rng(#scrollRecipes) or nil)
-        if id then world.createObject(id,1):moveInto(types.Actor.inventory(actor)) end
-    end
-    -- Denser cells should yield more total supplies, but not in direct proportion
-    -- to every extra body. Square-root normalization keeps exploration sustainable.
-    local density=math.sqrt(math.max(1,directorDensity()))
-    if rng(100)<=C.healingPercent/density then give('health') end
-    if rng(100)<=C.supplyPercent/density then
-        local player=world.players[1]
-        local magicFocused=false
-        if player and types.NPC.objectIsInstance(player) then
-            local rec=types.NPC.record(player)
-            local class=((rec and rec.class) or ''):lower()
-            local classRecord=types.NPC.classes and types.NPC.classes.records and types.NPC.classes.records[rec.class]
-            magicFocused=class:find('warmage',1,true) or class:find('conjurer',1,true)
-                or (classRecord and tostring(classRecord.specialization):lower()=='magic')
-        end
-        if magicFocused then
-            local roll=rng(100);give(roll<=45 and 'scroll' or (roll<=85 and 'magicka' or 'fatigue'))
-        else give(({'fatigue','magicka','scroll'})[rng(3)]) end
-    end
     local player=world.players[1]
-    local _,marksman,hasLauncher=rangedPreference(player)
-    local ammunitionChance=math.min(95,C.ammunitionPercent+math.min(50,marksman*0.5)+(hasLauncher and 25 or 0))
-    if rng(100)<=ammunitionChance/density then
-        local id,count=ammunitionDrop(player,target,rng)
-        if id then world.createObject(id,count):moveInto(types.Actor.inventory(actor)) end
+    local marksman=player and types.NPC.objectIsInstance(player) and types.NPC.stats.skills.marksman(player).base or 0
+    local healing,other,ammo=C.healingPercent,C.supplyPercent,C.ammunitionPercent
+    -- A single shared stack roll avoids simultaneous potion, scroll and ammo
+    -- piles. Zero weights always stay disabled, including high Marksman builds.
+    ammo=ammo*(1+math.min(2,math.max(0,marksman)/50))
+    local total=healing+other+ammo
+    local delve=state.delve and state.delve.actors and state.delve.actors[actor.id]
+    local dense=delve and delve.density
+    local density=dense and 1 or math.sqrt(math.max(1,directorDensity()/1.5))
+    local chance=math.min(dense and 0.65 or 0.40,total/(dense and 235 or 400)/density)
+    if rng()>=chance then return 0 end
+    local roll=rng()*total
+    local target=M.actorLevel(actor)
+    local id,count
+    if roll>=healing+other then
+        -- Only scan equipped/carried launchers when a bundle actually rolled.
+        id,count=ammunitionDrop(player,target,rng)
+    else
+        local kind='health'
+        if roll>=healing then
+            local rec=player and types.NPC.objectIsInstance(player) and types.NPC.record(player)
+            local class=((rec and rec.class) or ''):lower()
+            local classRecord=rec and types.NPC.classes and types.NPC.classes.records and types.NPC.classes.records[rec.class]
+            local magic=class:find('warmage',1,true) or class:find('conjurer',1,true)
+                or (classRecord and tostring(classRecord.specialization):lower()=='magic')
+            if magic then
+                local pick=rng(100);kind=pick<=45 and 'scroll' or (pick<=85 and 'magicka' or 'fatigue')
+            else kind=({'fatigue','magicka','scroll'})[rng(3)] end
+        end
+        id=supplyRecord(target,kind,rng(100)<=20,kind=='scroll' and rng(#scrollRecipes) or nil)
     end
+    if not id then return 0 end
+    local item=world.createObject(id,count or 1)
+    if not M.ground(item,actor,1) then item:moveInto(types.Actor.inventory(actor)) end
+    return 1
 end
 function M.supplement(cell,target)
     if not C.supplyContainers then return end
@@ -1641,14 +1652,49 @@ function M.containerLoot(cell,anchor,target)
             ..' selected, '..replaced..' contents remixed, '..prizes..' prizes added')
     end
 end
+local Display=require('scripts.ashenloot.loot_display')
+local labelsSent=false
+local function updateDrops(player,now)
+    local enabled=C.enabled and C.groundLabels and player.cell
+    local rows={}
+    for id,loose in pairs(state.director.loose) do
+        if type(loose)=='number' then
+            if loose<now-300 then state.director.loose[id]=nil end
+        elseif type(loose)=='table' then
+            local item=loose.item
+            if not item or not item:isValid() or item.count<=0 or item.parentContainer then
+                if item and item:isValid() and item.count>0 and item:hasScript('scripts/ashenloot/drop.lua') then
+                    item:removeScript('scripts/ashenloot/drop.lua')
+                end
+                if loose.light and loose.light:isValid() and loose.light.count>0 then loose.light:remove() end
+                state.director.loose[id]=nil
+            elseif enabled and loose.protected and item.enabled and item.cell and
+                (item.cell==player.cell or (player.cell.isExterior and item.cell.isExterior)) then
+                local d=(item.position-player.position):length()
+                if d<=1450 then
+                    rows[#rows+1]={item=item,distance=d,tier=Display.tier(state.records[item.recordId])}
+                end
+            end
+        end
+    end
+    if player.cell and (#rows>0 or labelsSent) then
+        table.sort(rows,function(a,b)
+            if a.tier~=b.tier then return a.tier>b.tier end
+            if a.distance~=b.distance then return a.distance<b.distance end
+            return a.item.id<b.item.id
+        end)
+        for i=#rows,13,-1 do rows[i]=nil end
+        player:sendEvent('Dreamforged_LootLabels',{cell=player.cell.id,rows=rows})
+        labelsSent=#rows>0
+    end
+end
 local function glowRecord(tier)
-    local key='glow3:'..tier
+    local key='glow4:'..tier
     if state.director.cache[key] then return state.director.cache[key] end
     -- Use the same canonical palette rendered by the salvage and target-card
     -- UIs. Keeping a second hand-tuned table here caused ground lights to
     -- drift visibly from their rarity text (especially Rare/Epic/Legendary).
-    tier=math.max(1,math.min(#R.rarities,math.floor(tonumber(tier) or 1)))
-    local c=R.rarities[tier].color
+    local c=Display.color(tier)
     -- A model-less native light keeps the rarity glow without inheriting visible
     -- torch geometry. Empty model paths are rejected by OpenMW record creation.
     local template=types.Light.record('yellow light')
@@ -1687,9 +1733,9 @@ function M.ground(item, actor, dropIndex)
     -- may scavenge it like any ordinary player-dropped object.
     local loose={grace=0,protected=true,item=item}
     state.director.loose[item.id]=loose
-    if C.groundGlow then
-        local meta=state.records[item.recordId]
-        local glowId=glowRecord(meta and meta.tier or 1)
+    local tier=Display.tier(state.records[item.recordId])
+    if C.groundGlow and tier>=2 then
+        local glowId=glowRecord(tier)
         if glowId then
             local light=world.createObject(glowId,1)
             light:teleport(actor.cell,dropPosition+util.vector3(0,0,6))
@@ -1700,7 +1746,7 @@ function M.ground(item, actor, dropIndex)
     -- custom script to the dropped object. It returns only an id and a
     -- position (serializable across script contexts); the global handler below
     -- performs the actual teleports and removes the helper.
-    item:addScript('scripts/ashenloot/drop.lua')
+    item:addScript('scripts/ashenloot/drop.lua',{origin=actor.position})
     return true
 end
 function M.scavenge(event)
@@ -1733,7 +1779,8 @@ local function rerunDungeon(cell,cellState,force)
     for _,point in pairs(cellState.spawnPoints or {}) do points[#points+1]=point end
     if #points==0 then return 0 end
     table.sort(points,function(a,b) return (a.key or '')<(b.key or '') end)
-    local wanted=math.max(1,math.floor(C.interiorBudget*directorDensity()+0.5))
+    local wanted=math.min(36,math.floor(C.interiorBudget*directorDensity()+0.5))
+    if wanted==0 then return 0 end
     local target=gearLevel()
     local generation=(cellState.rerunGeneration or 0)+1
     local rng=R.rng(cell.id..':rerun:'..generation)
@@ -1825,7 +1872,8 @@ end
 local function liveDirectorThreat(player)
     local threat,hostiles=0,0
     for _,actor in ipairs(world.activeActors) do
-        if actor.cell==player.cell and valid(actor) and not types.Player.objectIsInstance(actor) then
+        -- Exterior cell boundaries do not remove a nearby attacker from the fight.
+        if actor.cell and actor.cell.isExterior and valid(actor) and not types.Player.objectIsInstance(actor) then
             local distance=(actor.position-player.position):length()
             -- Peaceful native wildlife (netch farms, egg mines, etc.) is not
             -- crowding. Only actors that would actually attack the player
@@ -1840,12 +1888,17 @@ local function liveDirectorThreat(player)
 end
 local function updateDens(player)
     local now=core.getSimulationTime()
+    if not next(state.director.dens) then return end
+    local active={}
+    for _,actor in ipairs(world.activeActors) do
+        if state.director.dens[actor.id] then active[actor.id]=actor end
+    end
+    local scheduledThreat=0
     for id,denState in pairs(state.director.dens) do
         denState.tier=math.max(1,math.min(3,tonumber(denState.tier) or 1))
         denState.cycles=math.max(0,tonumber(denState.cycles) or 0)
         denState.level=math.max(1,tonumber(denState.level) or gearLevel())
-        local den
-        for _,actor in ipairs(world.activeActors) do if actor.id==id then den=actor;break end end
+        local den=active[id]
         if den and den:isValid() and types.Actor.isDead(den) and not denState.dead then
             denState.dead=true
             local vfxId=denState.vfxId or ('dreamforged_den:'..id)
@@ -1859,15 +1912,16 @@ local function updateDens(player)
             -- Destroying a den grants a short tactical lull, but it does not
             -- erase the wilderness appetite. Only a World Boss victory or a
             -- deliberate settlement reset clears the outdoor pressure arc.
-        elseif den and valid(den) and policyFor(den.cell).outdoor and den.cell==player.cell and (den.position-player.position):length()<3500
+        elseif C.extraEncounters and den and valid(den) and policyFor(den.cell).outdoor and den.cell==player.cell and (den.position-player.position):length()<3500
             and denState.cycles>0 and now>=(denState.nextWave or 0) then
             local threat=liveDirectorThreat(player)
-            local cap=math.max(1,math.floor(9*C.directorIntensity+0.5))
+            local cap=outdoorCap()-scheduledThreat
             local cost=math.max(0.35,math.min(1.5,denState.level/math.max(1,gearLevel())))
-            local rng=R.rng(id..':den-wave:'..denState.cycles)
+            local rng=R.stream(id..':'..denState.cycles,'den-wave-v1')
             local wanted=denState.tier+rng(2)-1
             local count=math.min(wanted,math.max(0,math.floor((cap-threat)/cost)))
             if count>0 then
+                scheduledThreat=scheduledThreat+count*cost
                 denState.cycles=denState.cycles-1
                 denState.nextWave=now+math.max(5,tonumber(C.creatureDenWaveInterval) or 5)
                 local token=id..':den-wave:'..tostring(denState.cycles)
@@ -1967,9 +2021,9 @@ local function updateOutdoorDirector(player)
     outdoor.nextRoll=now+interval
     outdoor.distance=0
     local live,hostiles=liveDirectorThreat(player)
-    local cap=math.max(1,math.floor(9*intensity+0.5))
+    local cap=outdoorCap()
     local hp=types.Actor.stats.dynamic.health(player)
-    local healthRatio=hp.base>0 and hp.current/hp.base or 1
+    local healthRatio=hp.current/math.max(1,hp.base+hp.modifier)
     -- Active, healthy travel advances the overall dramatic arc even while a
     -- few native creatures are nearby. Only genuine crowding or danger pauses
     -- new spending; one-off rats and scribs no longer starve the director.
@@ -1989,7 +2043,7 @@ local function updateOutdoorDirector(player)
         setDirectorDebug('Paused','Player health is low; the director is holding back.')
         return
     end
-    local rng=R.rng(cell.id..':outdoor-director:'..math.floor(now/interval))
+    local rng=R.stream(cell.id..':'..math.floor(now/interval),'outdoor-director-v1')
     local configuredChance=tonumber(C.outdoorDirectorChance)
     local baseChance=configuredChance and math.max(0,math.min(95,configuredChance))
         or math.max(15,math.min(80,35+(intensity-1)*25))
@@ -1999,19 +2053,12 @@ local function updateOutdoorDirector(player)
         setDirectorDebug('No spawn this roll','Chance missed; pressure builds toward the next batch.')
         return
     end
-    -- At low pressure, spend the roll on a visible group of weaker enemies;
-    -- rising pressure keeps the group size but lets the promotion ladder move
-    -- one or two members into higher tiers.  Respect the exposed group bounds
-    -- while making the shipped default (2--4) feel consistently inhabited.
-    local pressure01=math.max(0,math.min(1,(outdoor.pressure or 0)/100))
-    local groupMin=math.max(1,math.floor(tonumber(C.exteriorGroupMin) or 1))
-    local groupMax=math.max(groupMin,math.floor(tonumber(C.exteriorGroupMax) or 3))
-    local low=math.min(groupMax,groupMin+math.floor((1-pressure01)*math.min(2,groupMax-groupMin)+0.5))
-    local high=groupMax
+    -- Rising pressure spends the same living-threat allowance on fuller groups.
     local power=gearLevel()
     local target=math.max(1,math.floor(power*(0.54+rng(61)/100)+0.5))
     local cost=math.max(0.35,math.min(1.5,target/power))
-    local count=math.min(math.max(0,math.floor((cap-live)/cost)),low+rng(high-low+1)-1)
+    local available=math.max(0,math.floor((cap-live)/cost))
+    local count=math.min(available,EncounterPolicy.groupSize(C.exteriorGroupMin,C.exteriorGroupMax,outdoor.pressure,rng))
     if count<=0 then
         setDirectorDebug('Paused','Population capacity left no room for another group.')
         return
@@ -2021,10 +2068,7 @@ local function updateOutdoorDirector(player)
         special,specialOpportunity,specialMiss=SpecialEncounters.tryOpportunity(
             outdoor,outdoor.bossProgress,C.specialEncounterChance,rng)
     end
-    -- If the special opportunity passes by, let the ordinary group carry a
-    -- small extra chance of promotion and a modest nudge toward higher ranks.
-    -- It remains an ordinary creature group; this is only a little overspend.
-    local promotionBonus=specialMiss and 0.10 or 0
+    if specialMiss then count=math.min(available,math.max(C.exteriorGroupMin,C.exteriorGroupMax)) end
     -- Spending a director group does not erase appetite. The player is still
     -- out in the wilderness and the arc should keep trending upward until a
     -- World Boss victory or a deliberate safe sleep.
@@ -2061,7 +2105,7 @@ local function updateOutdoorDirector(player)
         setDirectorDebug('Attempting spawn','Creature den placement (tier '..tier..').')
     else
         pending[token]={actor=player,level=target,count=count,cell=cell.id,
-            created=now,director=true,cost=cost,promotionBonus=promotionBonus,
+            created=now,director=true,cost=cost,
             dirX=outdoor.dirX or 1,dirY=outdoor.dirY or 0}
         player:sendEvent('AshenLoot_FindSpawn',{token=token,actor=player,count=count,
             director=true,dirX=outdoor.dirX or 1,dirY=outdoor.dirY or 0})
@@ -2151,6 +2195,7 @@ function M.update(dt)
     local now=core.getSimulationTime()
     local player=world.players[1]
     reconcileOutdoorBoss(now)
+    updateDrops(player,now)
     if not C.enabled then
         setDirectorDebug('Disabled','Dreamforged is turned off.')
         publishDirectorDebug(player,now)
@@ -2158,14 +2203,6 @@ function M.update(dt)
     end
     maintenance(now)
     updateCellState(player)
-    for itemId,loose in pairs(state.director.loose) do
-        if type(loose)=='table' and (not loose.item or not loose.item:isValid() or loose.item.parentContainer) then
-            if loose.light and loose.light:isValid() then loose.light:remove() end
-            state.director.loose[itemId]=nil
-        elseif type(loose)=='number' and loose<core.getSimulationTime()-300 then
-            state.director.loose[itemId]=nil
-        end
-    end
     local count=0
     updateDens(player)
     if policyFor(player.cell).outdoor then
@@ -2201,6 +2238,8 @@ function M.update(dt)
     publishDirectorDebug(player,now)
 end
 function M.refreshPools()
+    ammunitionPools=nil
+    groupCache,groupCacheCount={},0
     pools, gear, itemPools, kindPools, genericCreatureIds = nil, nil, nil, nil, nil
 end
 M.test={context=policyFor,supplyRecord=supplyRecord,pickCreature=pickCreature,dungeon=dungeon,rerunDungeon=rerunDungeon,

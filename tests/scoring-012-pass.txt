@@ -1,0 +1,2 @@
+[14:44:06.109 I] Global[scripts/ashenloot_test/scoring_012.lua]:	[SCORE] PASS two stacked rings, new ring, footwear, legacy level fallback, quality, Mythic, live influence
+[14:45:04.101 I] Global[scripts/ashenloot_test/scoring_012.lua]:	[SCORE] ALL PASS expired cooldowns pruned, active timers retained

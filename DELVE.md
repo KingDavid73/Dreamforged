@@ -1,16 +1,24 @@
-# 0.11.7 RNG repair
+# The Unending Dream in 0.12.0
+
+[Start the delve](#start-the-delve) · [Encounters](ENCOUNTER-TUNING.md) · [Loot](LOOT-TUNING.md) · [Gear](GEAR-DESIGN.md)
+
+New floors use the director’s density and recovery limits. Threats vary by family and rank. Generated rewards now share a ground placement system, with optional labels and lights. Existing saves keep their resolved enemies, items and broker purchases.
+
+## Earlier milestones
+
+### 0.11.7 RNG repair
 
 New dungeon reward, promotion, species and placement choices use separate mixed random streams. This corrects the coupled density/equipment and promotion/rank gates without changing their intended rates, depth scaling, budgets or caps. Existing inhabitants/items persist; future rolls change. See RNG-INDEPENDENCE.md.
 
-# 0.11.6 patron captions
+### 0.11.6 patron captions
 
 Dungeon captions now use original Fa-Nuit-Hen trial-themed lines for descent, peaks, lulls, guardians and rewards. The wilderness retains its established voices. Voice frequency zero remains mute; portal/load clears stale captions without replaying milestones. See PATRON-NARRATION.md. No run reset is needed.
 
-# 0.11.5 density and adaptive pacing
+### 0.11.5 density and adaptive pacing
 
 New floors now receive 24–32 validated ambient enemies spread through broad spaces. Reinforcements use separate nearby/incoming limits and build/peak/fade/recovery scheduling; low health or recent damage stops new pressure. Guardians retain bounded adds. Local promotion and generated-reward safeguards offset the higher ordinary headcount. Existing saved floors persist and receive adaptive reinforcements; descend for the new ambient population. See DUNGEON-PACING.md for references, limits, save behavior and scope.
 
-# 0.11.4 context and HUD update
+### 0.11.4 context and HUD update
 
 Generated floors and the refuge now have explicit encounter policies separate from ordinary interiors and the wilderness. The director debug panel shows actual floor state, not overworld pressure/cycle counters. Dungeon kills cannot advance the wilderness controller. See ENCOUNTER-CONTEXTS.md. Existing runs persist. Density/adaptive pacing remains task 04c.
 
@@ -97,10 +105,7 @@ these layouts with fresh inhabitants and higher scaling. Layout shapes are
 fixed in this prototype; they are not newly generated every time you enter.
 
 A World Boss is guaranteed every third depth, including at low player level.
-Ordinary random World Boss rolls are suppressed in these cells. The dungeon
-has a small starting population and an ongoing director: reinforcements use
-reachable, unoccupied, offscreen anchors; waves defer while navigation builds
-or no safe anchor is available. The live population is capped at eight.
+Ordinary random World Boss rolls are suppressed in these cells. The dungeon starts with 24 to 32 ordinary inhabitants across the floor. Reinforcements arrive at reachable, unoccupied anchors outside the camera view. The director targets eight nearby enemies during buildup and twelve at peak. There can be up to 48 live actors across the floor, including at most six live reinforcements.
 Boss encounters pause ordinary waves nearby and have at most four extra adds.
 Victory provides a lull and advances the broker's stock refresh epoch once.
 
@@ -117,9 +122,7 @@ and coins are preserved. This is a single-player feature.
 
 ## Economy
 
-New generated Common-through-Relic equipment and Mythic artifacts have zero
-gold value. Their effects, damage, condition and enchantments are unchanged.
-Ordinary generated gear retains the existing salvage/coin and reforge actions.
+New generated gear, Mythics, ammunition, potions, scrolls and tomes have zero gold value. Ordinary generated gear retains the existing salvage/coin and reforge actions.
 Tooltips explain trade-in value. Mythic artifacts retain their existing
 non-salvageable status. Native Morrowind items retain normal gold values.
 Equipment generated before this update is left intact with its previous value;
@@ -132,16 +135,7 @@ upstairs. Identify is deliberately deferred.
 
 ## Install / undo
 
-Installed release location: Documents\MorrowindMods\Dreamforged-0.11.3.
-The main OpenMW config uses this folder instead of 0.10.29 and loads
-Dreamforged-Delve.esp alongside AshenLoot.omwscripts. Isowind inherits this.
-Existing Isowind camera/HUD fixes and the inert Stats & Potions Limit
-compatibility parent remain intact.
-
-A timestamped openmw.cfg.before-Dreamforged-0.11.0 backup is saved next to the
-main config. Restore it to return to the old configuration. Keep a pre-update
-save if you want to return to a run without this plugin; missing-plugin
-warnings can occur when loading a newer save with the old configuration.
+Use the [current installation guide](README.md#install-or-update). For rollback, select the previous data directory and a matching pre-upgrade save. Keep the same plugins used when that save was made.
 
 ## Validation and limitations
 

@@ -128,7 +128,10 @@ local function update(dt)
     -- Some engine versions mark a corpse disabled before the normal
     -- availability check.  Clean up den visuals first so the effect never
     -- survives the spawner's death.
-    if types.Actor.isDead(self) then clearDenVfx() end
+    if types.Actor.isDead(self) then
+        clearDenVfx()
+        if data.deathSent then return end
+    end
     if not available() then return end
     if data.den then
         I.AI.removePackages()

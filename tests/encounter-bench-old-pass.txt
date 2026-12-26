@@ -1,0 +1,3 @@
+[14:30:03.461 I] Global[scripts/ashenloot_test/encounter_benchmark.lua]:	[ENCOUNTER BENCH] wilderness count=400 medianMs=412.0011003688 minMs=408.95040007308 maxMs=421.17669992149
+[14:30:03.503 I] Global[scripts/ashenloot_test/encounter_benchmark.lua]:	[ENCOUNTER BENCH] floor count=10000 medianMs=7.7661001123488 minMs=6.9082998670638 maxMs=8.6695998907089
+[14:30:03.504 I] Global[scripts/ashenloot_test/encounter_benchmark.lua]:	[ENCOUNTER BENCH] ALL PASS

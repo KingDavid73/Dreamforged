@@ -1,12 +1,42 @@
-# 0.11.7 gameplay RNG independence
-
-See [DELVE.md](DELVE.md) for the Unending Dream, NPC entrance, portal, coin broker, and zero-gold equipment changes. The previous release documentation follows.
-
 # Morrowind: Dreamforged
 
-**Current release: 0.11.7 - Gameplay RNG independence.** See [RNG-INDEPENDENCE.md](RNG-INDEPENDENCE.md) for the fix, measured distributions and save compatibility. See [PATRON-NARRATION.md](PATRON-NARRATION.md) for contextual captions, mute/cooldown behavior and original-fiction scope. See [DUNGEON-PACING.md](DUNGEON-PACING.md) for researched design targets, ambient populations, pressure/recovery, limits, and density safeguards. See [ENCOUNTER-CONTEXTS.md](ENCOUNTER-CONTEXTS.md) for the separate wilderness/interior/generated-floor/refuge policies and location-specific diagnostics. See [REINFORCEMENTS.md](REINFORCEMENTS.md) for placement, pursuit, save compatibility, and test scope. See [IMPLEMENTATION-BACKLOG.md](IMPLEMENTATION-BACKLOG.md) for the work queue. The 0.10.29 notes below describe earlier work.
+**[Download Dreamforged 0.12.0](https://github.com/KingDavid73/Dreamforged/raw/main/dist/Dreamforged-0.12.0.zip)** for OpenMW 0.51. Dreamforged adds roaming encounters, named enemies, randomized equipment, a forging exchange and an endless dungeon outside Seyda Neen. You can play in first or third person with standard OpenMW. Isowind is optional.
 
-Task 05 measurement notes: [BALANCE-BASELINE.md](BALANCE-BASELINE.md). The historical 0.11.6 baseline identifies the coupling repaired in 0.11.7; broader rate tuning is still pending.
+## What's new
+
+- **Fuller groups, fewer promotions.** The director favors ordinary packs and gives you recovery time. Dense floors start with 24 to 32 inhabitants. At most two random promotions can occur per floor. Every third depth adds a guardian. Deeper floors favor tougher promotions.
+- **Enemies have different strengths.** Beasts favor pursuit and poison. Undead favor frost, shadow and life drain. No new enemy rolls two life drains or both silence and blind. Nearby boss bars flag up to two threats.
+- **Scarcer rewards.** Most ordinary kills leave no extra item. Supplies are the most frequent reward. Only one equipment roll per kill can reach Legendary or above. New generated rewards have zero gold value. Native loot keeps its normal value.
+- **Readable ground loot.** Generated gear, potions, scrolls, ammunition and tomes spread near the body. Uncommon is green, Rare is blue and Mythic is rose. Use the normal activation control to pick up an item. Switch labels, lights and ground placement independently in the loot settings.
+- **Faster repeated work.** Creature selection, item generation, gear scoring and settings reads reuse results where safe. See the [upgrade guide and measurements](UPGRADE-0.12.md).
+
+## Three named weapons
+
+| Emberwrit | Reedwake | Hushglass |
+|:---:|:---:|:---:|
+| ![Emberwrit claymore](docs/gear/emberwrit.png) | ![Reedwake chitin bow](docs/gear/reedwake.png) | ![Hushglass ebony staff](docs/gear/hushglass.png) |
+| A slow claymore that burns foes and primes the next fire hit. | Cast the bow's enchantment to slow a pursuer and gain speed. | Silence a caster and steal magicka with a shock spell. |
+
+These can replace eligible Legendary and Relic weapon drops. They have original inventory icons and use Morrowind's existing equipment models. They are protected from automatic salvage. You can still trade them in manually. See the [gear guide](GEAR-DESIGN.md) for odds, affixes and stat caps.
+
+## Install or update
+
+1. Extract the ZIP and add the **Dreamforged-0.12.0** folder as a data directory in OpenMW Launcher. Point it at the folder containing `AshenLoot.omwscripts`, `icons`, `scripts`, `l10n` and `meshes`. Disable the previous Dreamforged data directory. Keep a pre-upgrade save for rollback.
+2. Enable `Dreamforged-Delve.esp` for the dungeon and `AshenLoot.omwscripts` for the mod. Keep `AshenLoot-Classes.esp` enabled if already used, or enable it for the optional starting classes. Load the ESPs after the official masters.
+3. Restart OpenMW. Existing characters can continue their run. In **Options → Scripts → Morrowind: Dreamforged**, choose **Dungeon crawler** for the new default balance. Upgrades keep your saved options.
+
+## Start a run
+
+Meet **Nerethi, Maelstrom Herald** on the road north of Seyda Neen near Addamasartus. Ask her to take you to the refuge. Use the descent shrine to begin. Cast **Dream Portal** to return upstairs without losing your place, then use the return portal to resume. The four themes cycle every twelve depths.
+
+**F8** opens the loot browser. **F7** opens the Forge. Salvage spare equipment for coins, spend five matching coins on a reforge, or take eight to Velyna for a specific offer. Her stock changes after a dungeon boss victory. Collect anything you want to keep before a floor is recycled.
+
+## Guides and test results
+
+[Dungeon guide](DELVE.md) · [Encounter pacing](ENCOUNTER-TUNING.md) · [Drop rates](LOOT-TUNING.md) · [Gear](GEAR-DESIGN.md) · [Validation](VALIDATION.md) · [Changelog](CHANGELOG.md) · [Backlog](IMPLEMENTATION-BACKLOG.md)
+
+<details>
+<summary>Historical feature notes and earlier setup examples through 0.10.29</summary>
 
 ## 0.10.29 World Boss tracker synchronization
 
@@ -756,3 +786,5 @@ Generated equipment is capped at 2,000 cached records per save. Compatible cache
 Optional ground drops use the corpse position with a vertical offset. Slopes, deep water and unusual geometry need playtesting; corpse inventory is the default reliable destination. Scenery, plants, placed world loot and other environmental objects are not randomized.
 
 See VALIDATION.md for actual test coverage. Balance is an initial tunable implementation, not a measured reproduction of another game's DPS or encounter pacing.
+
+</details>

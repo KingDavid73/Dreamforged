@@ -1,5 +1,7 @@
 # Dense dungeon encounters — design and reference notes
 
+The measurements below describe the original 0.11.5 implementation. [Encounter tuning in 0.12.0](ENCOUNTER-TUNING.md) updates group sizes, cadence, rank probabilities, species selection and performance measurements.
+
 ## References consulted 2026-10-30
 
 - [DevilutionX monster population implementation](https://github.com/diasurgical/devilutionX/blob/master/Source/monster.cpp), `InitMonsters`/population code and `PlaceGroup`: the maintained Diablo port derives scattered population from nonsolid area, bounds the total, and mixes individuals with small groups. Its code uses different group sizes on early and later floors. This is evidence about the port's implementation, not a claim that every original Diablo release uses identical numbers. It supports spreading ordinary encounters across traversable space, rather than treating each room as one encounter.

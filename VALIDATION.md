@@ -1,3 +1,31 @@
+# Dreamforged 0.12.0
+
+We tested stock OpenMW 0.51 with the official masters and the full mod suite under Isowind. The installed checks read the release directory. Isowind inherited it from the main OpenMW configuration, with the Isowind mod and compatibility data above it. Temporary test profiles used separate user data. No personal save was written or converted.
+
+## Release checks
+
+| What we checked | Result |
+| --- | --- |
+| [Full-suite dungeon run](tests/density-012-installed-pass.txt) | Depths 1, 4, 7, 10 and 30 had 24, 24, 26, 26 and 33 live actors at measurement, including the guardian at 30. The engine checked actor bounds, rendered visibility, reinforcement scheduling and HUD output. |
+| [Promotion and death regression](tests/encounter-012-installed-stock-pass.txt) | 500 actual ordinary deaths and 2,000 live promotion outcomes passed in the installed stock build. [Encounter report](ENCOUNTER-TUNING.md) covers both engines, traversal and 6,000 simulated floors. |
+| [Stock rewards](tests/rewards-012-installed-stock-pass.txt) and [Isowind rewards](tests/rewards-012-full-pass.txt) | Each engine exercised 250,000 extreme and ordinary roll combinations, then 240 ordinary deaths without density gating and 160 promoted deaths including 40 forced bosses. Stock saw 165 empty ordinary kills, 57 supply stacks and 25 gear or tome drops. The full suite saw 153, 68 and 25. A kill can give both categories. The tests checked zero value, death deduplication, ground and corpse routing, the record limit and old tome aliases. |
+| [Stock abilities](tests/affix-012-stock-pass.txt) and [Isowind abilities](tests/affix-012-full-pass.txt) | Each ran 5,000 six-power selections. The Godmaker handler advanced a real hostile through all four ranks. The broker rejected insufficient funds, charged eight coins once despite a repeated purchase, and delivered one item. |
+| [Gear](tests/gear-012-installed-stock-pass.txt) and [Isowind gear](tests/gear-full-pass.txt) | All 1,444 affix pairs across four base types at level 351, named weapon variants and icon paths, native enchantments, equivalent-record reuse and duplicate retaliation passed. See [gear design](GEAR-DESIGN.md) for methods. |
+| [Stock pickup](tests/pickup-012-stock-pass.txt) and [Isowind pickup](tests/pickup-012-full-pass.txt) | Eight separated physical items, including a supply and all seven equipment grades, survived save/load. The native potion was excluded. Six lights and at most six visible HUD elements were checked. Pickup, label toggle, an early pickup helper, salvage, reforge and recycling depth 1 at depth 13 passed. |
+| [Supply pickup](tests/supplies-012-stock-pass.txt) | An ammunition stack, a potion and a scroll transferred with exact counts. Two tomes taught their respective spells. All five ground references left the tracker. |
+| [Terrain probe](tests/terrain-012-stock-pass.txt) | A point outside the wall at x 544 returned to x 568.9. A real exterior slope changed height by 20.25 units. The landed point matched the expected surface offset. |
+| [Scoring and cleanup](tests/scoring-012-pass.txt) | Two stacked rings, an improved ring, footwear, legacy level, quality, Mythic metadata and live influence worked. Expired timers were removed while active ones survived. |
+| [Upgrade fixture](tests/upgrade-compat-pass.txt) | A save created by 0.11.6 retained recorded item IDs, counts, metadata, inhabitants, promotion outcomes and promotion budget. |
+| [Native settings](tests/performance-012-pass.txt) | All 78 tested control setters and defaults passed, including a reset in the isolated profile. [Performance notes](UPGRADE-0.12.md) include baseline and candidate timings. |
+
+## Reproduction and limits
+
+Use a fresh disposable profile with the production release data and the repository's `tests` directory. Enable the usual masters, `Dreamforged-Delve.esp` and `AshenLoot.omwscripts`, then one test manifest. Run `gear`, `affix-012`, `rewards-012`, `settings-012`, `scoring-012`, `terrain-012`, `supplies-012`, `rng-live` or `density-installed` separately. The `pickup-012` manifest first creates its own save. Reload that save with the same manifest to exercise pickup and floor reuse. Do not add test manifests to a personal play profile. The release excludes all test scripts.
+
+These are controlled tests, including protected players, forced categories and direct calls to handlers. They establish behavior under the tested conditions. They do not measure real-session kill pace, aim accuracy, label readability at every UI scale or long-session frame performance. The full-suite logs contained other mods' initialization errors in S3 Music on new game and Signpost Fast Travel on the test reload. These were outside Dreamforged. No unrelated mod was changed. The new checks passed without Dreamforged script errors.
+
+## Earlier release validation
+
 # 0.11.7 RNG stream independence (2026-10-30)
 
 Task 05a passes on stock OpenMW and the actual configured Isowind/full-suite installation. See RNG-INDEPENDENCE.md for method, measured gate intersections and updated reward baseline. tests/rng-*-pass.txt and results JSON preserve evidence: 705 exact independent hash vectors, 20 framed-stream cases, legacy output identity, matching engine goldens/distributions, three 100k-ID joint tests and 13 x 50k namespace marginal tests per engine; 4,000 real actor death/promotion outcomes across both engines; 50 conditional cohorts totalling 500,000 plans. Independently checked sample, rank and item-tier totals.
